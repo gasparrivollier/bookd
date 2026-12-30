@@ -106,10 +106,12 @@ test('a club member who is not the admin does not see "Cambiar libro"', async ({
 test('theme switch persists across reloads and auto clears it', async ({ browser }) => {
   const ana = await signIn(browser, 'Tema');
   await ana.getByRole('link', { name: /Perfil/ }).click();
+  await ana.getByRole('button', { name: 'Ajustes' }).click();
   await ana.getByRole('button', { name: 'Oscuro' }).click();
   await expect(ana.locator('html')).toHaveAttribute('data-theme', 'dark');
   await ana.reload();
   await expect(ana.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await ana.getByRole('button', { name: 'Ajustes' }).click();
   await ana.getByRole('button', { name: 'Auto' }).click();
   await expect(ana.locator('html')).not.toHaveAttribute('data-theme', /.+/);
 });
@@ -144,7 +146,8 @@ test('Goodreads import: loads in the background, stays out of the feed, inbox li
   await expect(fan.getByRole('button', { name: 'Dejar de seguir' })).toBeVisible();
 
   await impo.getByRole('link', { name: /Perfil/ }).click();
-  await impo.getByRole('link', { name: /Importar desde Goodreads/ }).click();
+  await impo.getByRole('button', { name: 'Ajustes' }).click();
+  await impo.getByRole('menuitem', { name: /Importar desde Goodreads/ }).click();
   await impo.locator('input[type=file]').setInputFiles('fixtures/goodreads.csv');
   await impo.getByRole('button', { name: 'Importar' }).click();
   await expect(impo.getByRole('heading', { name: 'Listo' })).toBeVisible({ timeout: 30_000 });
@@ -266,7 +269,8 @@ test('usernames: pick one, get found by @user, and an invalid one is refused', a
   const mia = await signIn(browser, 'Mia');
   const seeker = await signIn(browser, 'Seeker');
   await mia.getByRole('link', { name: /Perfil/ }).click();
-  await mia.getByRole('link', { name: 'Cambiar' }).click();
+  await mia.getByRole('button', { name: 'Ajustes' }).click();
+  await mia.getByRole('menuitem', { name: 'Cambiar usuario' }).click();
   await mia.getByLabel('Usuario').fill('x');
   await mia.getByRole('button', { name: 'Guardar' }).click();
   await expect(mia.getByRole('alert')).toContainText('3 a 20');
@@ -315,7 +319,7 @@ test('install: nothing is offered until the browser says the app is installable'
   const ines = await signIn(browser, 'Ines');
   await expect(ines.locator('[data-install-banner]')).toBeHidden();
   await ines.getByRole('link', { name: /Perfil/ }).click();
-  await expect(ines.getByRole('button', { name: 'Instalar la app' })).toBeHidden();
+  await expect(ines.getByRole('menuitem', { name: 'Instalar la app' })).toBeHidden();
 });
 
 test('install: the banner on the first login installs through the browser prompt', async ({ browser }) => {
@@ -337,7 +341,8 @@ test('install: dismissing is remembered and Perfil still offers the install', as
   await expect(ines.locator('[data-install-banner]')).toBeHidden();
   await ines.getByRole('link', { name: /Perfil/ }).click();
   await offerInstallPrompt(ines);
-  await ines.getByRole('button', { name: 'Instalar la app' }).click();
+  await ines.getByRole('button', { name: 'Ajustes' }).click();
+  await ines.getByRole('menuitem', { name: 'Instalar la app' }).click();
   await expect.poll(() => ines.evaluate(() => (window as any).__installPrompted)).toBe(true);
 });
 
@@ -404,4 +409,52 @@ test('back button is not trapped by the review sheet on the book page', async ({
   await ines.goBack();
   await expect(ines.getByPlaceholder(/Buscá un libro/)).toBeVisible();
   expect(ines.url()).toContain('/buscar');
+});
+
+test('the settings menu opens from the three dots and closes on outside tap, Escape and choosing', async ({ browser }) => {
+  const ana = await signIn(browser, 'Ajustes');
+  await ana.getByRole('link', { name: /Perfil/ }).click();
+  const menu = ana.locator('details.more');
+  await expect(ana.getByRole('menuitem', { name: 'Importar desde Goodreads' })).toBeHidden();
+  await ana.getByRole('button', { name: 'Ajustes' }).click();
+  for (const name of ['Cambiar usuario', 'Importar desde Goodreads']) {
+    await expect(ana.getByRole('menuitem', { name })).toBeVisible();
+  }
+  await expect(ana.getByRole('menuitem', { name: 'Cerrar sesión' })).toBeVisible();
+  await expect(ana.getByRole('button', { name: 'Oscuro' })).toBeVisible();
+  await ana.keyboard.press('Escape');
+  await expect(menu).not.toHaveAttribute('open', '');
+  await ana.getByRole('button', { name: 'Ajustes' }).click();
+  await ana.mouse.click(4, 350); // empty margin outside the menu
+  await expect(menu).not.toHaveAttribute('open', '');
+  // other people's profiles have no settings
+  const other = await signIn(browser, 'Otra');
+  await other.getByRole('link', { name: /Buscar/ }).click();
+  await other.getByPlaceholder(/Buscá un libro/).fill('Ajustes');
+  await other.keyboard.press('Enter');
+  await other.getByRole('link', { name: 'Ajustes' }).click();
+  await expect(other.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeVisible();
+  await expect(other.locator('details.more')).toHaveCount(0);
+});
+
+test('search shows a spinner while the results are on their way', async ({ browser }) => {
+  const ines = await signIn(browser, 'Sofi');
+  await ines.getByRole('link', { name: /Buscar/ }).click();
+  await expect(ines.locator('.search .spinner')).toBeHidden();
+  // The page is replaced as soon as the answer arrives, so note what it looked like at submit time.
+  await ines.evaluate(() => {
+    document.querySelector('[data-search-form]')!.addEventListener('submit', () => {
+      setTimeout(() => {
+        const spinner = document.querySelector('.search .spinner') as HTMLElement;
+        sessionStorage.setItem('spinner', getComputedStyle(spinner).display);
+        sessionStorage.setItem('dimmed', document.body.classList.contains('searching') ? 'y' : 'n');
+      }, 0);
+    });
+  });
+  await ines.getByPlaceholder(/Buscá un libro/).fill('rayuela');
+  await ines.keyboard.press('Enter');
+  await expect(ines.getByRole('link', { name: 'Rayuela' }).first()).toBeVisible();
+  expect(await ines.evaluate(() => sessionStorage.getItem('spinner'))).toBe('block');
+  expect(await ines.evaluate(() => sessionStorage.getItem('dimmed'))).toBe('y');
+  await expect(ines.locator('.search .spinner')).toBeHidden();
 });

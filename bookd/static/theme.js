@@ -59,6 +59,9 @@ document.addEventListener("click", function (e) {
     if (form) sync(form);
   });
   document.addEventListener("click", function (e) {
+    document.querySelectorAll("details.more[open]").forEach(function (d) {
+      if (!d.contains(e.target) || e.target.closest("a, [data-install-action], form button")) d.open = false;
+    });
     document.querySelectorAll("form.shelf-bar details[open]").forEach(function (d) {
       if (!d.contains(e.target)) d.open = false;
     });
@@ -69,4 +72,7 @@ document.addEventListener("click", function (e) {
       if (d !== e.target) d.open = false;
     });
   }, true);
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape") document.querySelectorAll("details.more[open]").forEach(function (d) { d.open = false; });
+  });
 })();
