@@ -12,6 +12,7 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET}
+      GOOGLE_BOOKS_API_KEY: ${GOOGLE_BOOKS_API_KEY:-}
       BASE_URL: https://${DOMAIN:?set DOMAIN}
     # No published ports: the shared edge Caddy owns 80/443 and the certificates, and reaches this
     # container as bookd-web:8000 over the external "edge" network.

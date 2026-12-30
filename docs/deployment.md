@@ -14,6 +14,7 @@ Litterato (repo and image name: `bookd`) runs on the same VPS as Yvoty, behind t
    SESSION_SECRET=<random, 32+ characters>   # e.g. openssl rand -hex 32
    GOOGLE_CLIENT_ID=<from step 2>
    GOOGLE_CLIENT_SECRET=<from step 2>
+   GOOGLE_BOOKS_API_KEY=<optional: Google Books API key; without it only Open Library is searched>
    ```
    `deploy.sh` writes `TAG` into this file; do not set it by hand.
 4. **Registry access.** The image is public if the repository is public and the package is linked to it (the Dockerfile sets the `source` label). Otherwise run `docker login ghcr.io` on the VPS once with a token that has `read:packages`.

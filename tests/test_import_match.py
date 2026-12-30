@@ -75,3 +75,41 @@ def test_open_library_by_isbn_none_when_no_docs_and_error_when_down():
     bad = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(503)))
     with pytest.raises(CatalogUnavailable):
         OpenLibraryCatalog("https://ol.test", bad).by_isbn("1")
+
+
+@pytest.mark.parametrize(
+    ("row_title", "row_author", "hit_title", "hit_author"),
+    [
+        (
+            "Tierra y Mar. Una reflexión sobre la historia universal",
+            "Carl Schmitt",
+            "Tierra y mar",
+            "Carl Schmitt",
+        ),
+        ("Casa tomada [Cuento]", "Julio Cortázar", "Casa tomada y otros cuentos", "Julio Cortázar"),
+        (
+            "The Myth of Sisyphus, and Other Essays",
+            "Albert Camus",
+            "The Myth of Sisyphus",
+            "Albert Camus",
+        ),
+        (
+            "Technoféodalisme: Critique de l'économie numérique",
+            "Cédric Durand",
+            "Techno-féodalisme - Critique",
+            "Cédric Durand",
+        ),
+    ],
+)
+def test_decorated_titles_still_match(catalog, row_title, row_author, hit_title, hit_author):
+    hit = BookHit("OL9W", hit_title, hit_author, None, None)
+    catalog.books = [hit]
+    catalog.search = lambda query: [hit]
+    assert match_row(catalog, row(row_title, row_author, None), retry_pause=0) == hit
+
+
+def test_numbered_title_is_not_cut_to_its_number(catalog):
+    hit = BookHit("OL8W", "118", "Otro Autor", None, None)
+    catalog.search = lambda query: [hit]
+    r = row("118. El universo en una tabla", "El Gato y la Caja", None)
+    assert match_row(catalog, r, retry_pause=0) is None
