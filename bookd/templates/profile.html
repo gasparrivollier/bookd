@@ -4,9 +4,28 @@
 {% block back %}{% from "_back.html" import back %}{% if not is_me %}{{ back("/buscar") }}{% endif %}{% endblock %}
 {% block content %}
 <section class="profile-head">
+  {% if is_me %}
+  <details class="more">
+    <summary role="button" aria-haspopup="menu" aria-label="Ajustes">{{ icon("dots-three-vertical") }}</summary>
+    <div class="pop" role="menu">
+      <a href="/perfil/usuario" role="menuitem">{{ icon("user") }} Cambiar usuario</a>
+      <a href="/importar" role="menuitem">{{ icon("plus") }} Importar desde Goodreads</a>
+      <button type="button" role="menuitem" data-install-settings data-install-action hidden>{{ icon("plus") }} Instalar la app</button>
+      <div class="theme-switch">
+        <span>{{ icon("moon") }} Tema</span>
+        <div class="opts" role="group" aria-label="Tema">
+          <button type="button" data-theme-choice="light" aria-pressed="false">Claro</button>
+          <button type="button" data-theme-choice="dark" aria-pressed="false">Oscuro</button>
+          <button type="button" data-theme-choice="auto" aria-pressed="true">Auto</button>
+        </div>
+      </div>
+      <form method="post" action="/salir"><button role="menuitem">{{ icon("sign-out") }} Cerrar sesión</button></form>
+    </div>
+  </details>
+  {% endif %}
   <div class="av" aria-hidden="true">{{ owner.first_name[:1] | upper }}</div>
   <h1>{{ owner.first_name }}</h1>
-  <div class="handle">@{{ owner.handle }}{% if is_me %} · <a href="/perfil/usuario">Cambiar</a>{% endif %}</div>
+  <div class="handle">@{{ owner.handle }}</div>
   <div class="stats">
     <div><b>{{ read_count }}</b><span>leídos</span></div>
     <div><b>{{ reading_count }}</b><span>leyendo</span></div>
@@ -15,6 +34,9 @@
   </div>
   {% if not is_me %}{% include "_follow_button.html" %}{% endif %}
 </section>
+{% if is_me and pending_count %}
+<a class="notice" href="/importar/pendientes">Tenés {{ pending_count }} libro{{ "" if pending_count == 1 else "s" }} por vincular</a>
+{% endif %}
 <nav class="tabs" aria-label="Estantería">
   {% for key, label in tabs %}
   <a href="?estado={{ key }}" class="{% if key == estado %}on{% endif %}">{{ label }}</a>
@@ -108,21 +130,5 @@
 <p class="empty">Todavía no hay libros acá.</p>
 {% endif %}
 </div>
-{% endif %}
-{% if is_me %}
-{% if pending_count %}
-<a class="notice" href="/importar/pendientes">Tenés {{ pending_count }} libro{{ "" if pending_count == 1 else "s" }} por vincular</a>
-{% endif %}
-<a class="button import-link" href="/importar">{{ icon("plus") }} Importar desde Goodreads</a>
-<button type="button" class="button install-link" data-install-settings data-install-action hidden>{{ icon("plus") }} Instalar la app</button>
-<div class="theme-switch">
-  <span>{{ icon("moon") }} Tema</span>
-  <div class="opts" role="group" aria-label="Tema">
-    <button type="button" data-theme-choice="light" aria-pressed="false">Claro</button>
-    <button type="button" data-theme-choice="dark" aria-pressed="false">Oscuro</button>
-    <button type="button" data-theme-choice="auto" aria-pressed="true">Auto</button>
-  </div>
-</div>
-<form method="post" action="/salir"><button class="quiet">{{ icon("sign-out") }} Cerrar sesión</button></form>
 {% endif %}
 {% endblock %}
