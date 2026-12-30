@@ -34,6 +34,12 @@ class User(Base):
     search_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
     created_at: Mapped[datetime] = _now()
 
+    @property
+    def first_name(self) -> str:
+        """What the interface shows for a person: never the surname."""
+        parts = self.display_name.split()
+        return parts[0] if parts else ""
+
 
 class Book(Base):
     __tablename__ = "books"

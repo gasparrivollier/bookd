@@ -11,7 +11,7 @@
   <div>
     <a class="title" href="/libro/{{ current.book.open_library_id }}">{{ current.book.title }}</a>
     <div class="muted">{{ current.book.author or "Autor desconocido" }}</div>
-    <div class="muted">elegido por {{ current.chosen_by.display_name }}</div>
+    <div class="muted">elegido por {{ current.chosen_by.first_name }}</div>
     <p><strong>{{ reviewed }} de {{ total }} reseñas</strong></p>
   </div>
 </div>
@@ -24,7 +24,7 @@
 </form>
 {% for r in reviews %}
 <div class="card">
-  <a href="/u/{{ r.user.handle }}"><strong>{{ r.user.display_name }}</strong></a>
+  <a href="/u/{{ r.user.handle }}"><strong>{{ r.user.first_name }}</strong></a>
   <span class="stars">{{ r.half_stars | stars }}</span>
   {% if r.review %}<p class="rev">{{ r.review }}</p>{% endif %}
 </div>
