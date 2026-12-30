@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, text
 from sqlalchemy.orm import Session
 
+from bookd.catalog import BookHit, CatalogUnavailable, get_catalog
 from bookd.config import get_settings
 from bookd.db import get_db
 from bookd.main import create_app
@@ -48,10 +49,34 @@ def db(engine):
     connection.close()
 
 
+class FakeCatalog:
+    """Stands in for Open Library. Set `books` to what it knows, `down` to simulate an outage."""
+
+    def __init__(self):
+        self.books: list[BookHit] = []
+        self.down = False
+
+    def search(self, query: str) -> list[BookHit]:
+        if self.down:
+            raise CatalogUnavailable("down")
+        return [b for b in self.books if query.lower() in b.title.lower()]
+
+    def get(self, open_library_id: str) -> BookHit | None:
+        if self.down:
+            raise CatalogUnavailable("down")
+        return next((b for b in self.books if b.open_library_id == open_library_id), None)
+
+
 @pytest.fixture
-def app(db):
+def catalog():
+    return FakeCatalog()
+
+
+@pytest.fixture
+def app(db, catalog):
     application = create_app()
     application.dependency_overrides[get_db] = lambda: db
+    application.dependency_overrides[get_catalog] = lambda: catalog
     return application
 
 

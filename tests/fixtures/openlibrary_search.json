@@ -1,0 +1,5 @@
+{"numFound": 3, "docs": [
+ {"author_name": ["Gabriel García Márquez"], "cover_i": 12627383, "first_publish_year": 1967, "key": "/works/OL274505W", "title": "Cien años de soledad"},
+ {"cover_i": 4104330, "key": "/works/OL2454505W", "title": "Libro sin autor"},
+ {"author_name": ["Julio Cortázar"], "first_publish_year": 1963, "key": "/works/OL1W", "title": "Rayuela"}
+]}

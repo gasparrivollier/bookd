@@ -1,0 +1,12 @@
+{# Expects `book` with open_library_id, title, author, cover_url #}
+<div class="row">
+  {% if book.cover_url %}
+  <img class="cover" src="{{ book.cover_url }}" alt="" loading="lazy">
+  {% else %}
+  <div class="cover placeholder">Sin portada</div>
+  {% endif %}
+  <div class="grow">
+    <a class="title" href="/libro/{{ book.open_library_id }}">{{ book.title }}</a>
+    <div class="muted">{{ book.author or "Autor desconocido" }}{% if book.year %} · {{ book.year }}{% endif %}</div>
+  </div>
+</div>
