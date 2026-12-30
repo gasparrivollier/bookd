@@ -165,3 +165,39 @@ test('Goodreads import: loads in the background, stays out of the feed, inbox li
   await impo.goto('/perfil?estado=want');
   await expect(impo.getByRole('img', { name: 'Pedro Páramo' }).or(impo.getByText('Pedro Páramo'))).toBeVisible();
 });
+
+test('sort and filter the Leídos shelf without reloading', async ({ browser }) => {
+  const ana = await signIn(browser, 'Dora');
+  for (const [query, title] of [['rayuela', 'Rayuela'], ['pedro', 'Pedro Páramo'], ['cien', 'Cien años de soledad']]) {
+    await openBook(ana, query, title);
+    await ana.getByRole('button', { name: 'Leído' }).click();
+    await expect(ana.getByRole('button', { name: 'Leído' })).toHaveAttribute('aria-pressed', 'true');
+    if (title === 'Rayuela') {
+      await ana.locator('label[for="hs10"]').click();
+      await ana.getByRole('button', { name: 'Guardar' }).click();
+    } else {
+      await ana.getByRole('link', { name: 'Cerrar' }).click();
+    }
+  }
+  await ana.getByRole('link', { name: /Perfil/ }).click();
+  await ana.getByRole('link', { name: 'Leídos' }).click();
+  const tiles = ana.locator('.tile');
+  await expect(tiles).toHaveCount(3);
+  // Sort A-Z: Cien, Pedro, Rayuela.
+  await ana.locator('select[name="orden"]').selectOption('titulo');
+  await expect(ana).toHaveURL(/orden=titulo/);
+  await expect(tiles.first()).toContainText('Cien años de soledad');
+  // Filter by rating: only Rayuela, with a counter.
+  await ana.locator('select[name="puntaje"]').selectOption('5');
+  await expect(tiles).toHaveCount(1);
+  await expect(tiles.first()).toContainText('Rayuela');
+  await expect(ana.getByText('1 de 3')).toBeVisible();
+  // Clear, then text search.
+  await ana.getByRole('link', { name: 'Limpiar filtros' }).click();
+  await expect(tiles).toHaveCount(3);
+  await ana.getByRole('searchbox', { name: /Buscar en la estantería/ }).fill('pedro');
+  await expect(tiles).toHaveCount(1);
+  await expect(tiles.first()).toContainText('Pedro Páramo');
+  await ana.getByRole('searchbox', { name: /Buscar en la estantería/ }).fill('zzzz');
+  await expect(ana.getByText('Ningún libro coincide')).toBeVisible();
+});
