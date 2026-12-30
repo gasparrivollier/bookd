@@ -383,3 +383,25 @@ test('the settings menu opens from the three dots and closes on outside tap, Esc
   await expect(other.getByRole('heading', { level: 1, name: 'Ajustes' })).toBeVisible();
   await expect(other.locator('details.more')).toHaveCount(0);
 });
+
+test('search shows a spinner while the results are on their way', async ({ browser }) => {
+  const ines = await signIn(browser, 'Sofi');
+  await ines.getByRole('link', { name: /Buscar/ }).click();
+  await expect(ines.locator('.search .spinner')).toBeHidden();
+  // The page is replaced as soon as the answer arrives, so note what it looked like at submit time.
+  await ines.evaluate(() => {
+    document.querySelector('[data-search-form]')!.addEventListener('submit', () => {
+      setTimeout(() => {
+        const spinner = document.querySelector('.search .spinner') as HTMLElement;
+        sessionStorage.setItem('spinner', getComputedStyle(spinner).display);
+        sessionStorage.setItem('dimmed', document.body.classList.contains('searching') ? 'y' : 'n');
+      }, 0);
+    });
+  });
+  await ines.getByPlaceholder(/Buscá un libro/).fill('rayuela');
+  await ines.keyboard.press('Enter');
+  await expect(ines.getByRole('link', { name: 'Rayuela' }).first()).toBeVisible();
+  expect(await ines.evaluate(() => sessionStorage.getItem('spinner'))).toBe('block');
+  expect(await ines.evaluate(() => sessionStorage.getItem('dimmed'))).toBe('y');
+  await expect(ines.locator('.search .spinner')).toBeHidden();
+});

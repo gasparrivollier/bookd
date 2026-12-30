@@ -2,8 +2,8 @@
 {% block title %}Buscar · Litterato{% endblock %}
 {% block content %}
 {% from "_icons.html" import icon %}
-<form class="search" method="get" action="/buscar" role="search">
-  {{ icon("magnifying-glass") }}
+<form class="search" method="get" action="/buscar" role="search" data-search-form>
+  {{ icon("magnifying-glass") }}<span class="spinner" role="status" aria-label="Buscando…"></span>
   <input type="search" name="q" value="{{ q }}" placeholder="Buscá un libro o una persona" autofocus>
 </form>
 {% if catalog_down %}
@@ -21,4 +21,12 @@
 <div class="row"><a class="title" href="/u/{{ p.handle }}">{{ p.first_name }}</a><span class="muted handle">@{{ p.handle }}</span></div>
 {% endfor %}
 {% endif %}
+<script>
+  document.querySelector("[data-search-form]").addEventListener("submit", function (e) {
+    if (!this.q.value.trim()) return;
+    document.body.classList.add("searching");
+  });
+  // Coming back with the browser's back button restores the page: never leave it spinning.
+  window.addEventListener("pageshow", function () { document.body.classList.remove("searching"); });
+</script>
 {% endblock %}

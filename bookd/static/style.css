@@ -303,3 +303,11 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .more .theme-switch { margin: 0; padding: 6px 12px; border: 0; background: none; }
 .more .pop > a, .more .pop button[role=menuitem] { justify-content: flex-start; }
 .more .theme-switch > span { display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+
+/* Search in progress */
+.search .spinner { display: none; width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--accent, #2F6B4F); border-radius: 50%; animation: spin .7s linear infinite; }
+.searching .search .spinner { display: block; position: absolute; left: 14px; top: 50%; margin-top: -9px; }
+.searching .search .ic { visibility: hidden; }
+.searching .search ~ * { opacity: .45; transition: opacity .2s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .search .spinner { animation-duration: 2s; } }
