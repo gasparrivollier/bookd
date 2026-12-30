@@ -97,3 +97,14 @@ test('a club member who is not the admin does not see "Cambiar libro"', async ({
   await expect(member.getByRole('heading', { name: `Viernes ${run}` })).toBeVisible();
   await expect(member.getByRole('heading', { name: 'Cambiar libro' })).toHaveCount(0);
 });
+
+test('theme switch persists across reloads and auto clears it', async ({ browser }) => {
+  const ana = await signIn(browser, 'Tema');
+  await ana.getByRole('link', { name: /Perfil/ }).click();
+  await ana.getByRole('button', { name: 'Oscuro' }).click();
+  await expect(ana.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await ana.reload();
+  await expect(ana.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await ana.getByRole('button', { name: 'Auto' }).click();
+  await expect(ana.locator('html')).not.toHaveAttribute('data-theme', /.+/);
+});

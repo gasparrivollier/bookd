@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from bookd.auth import require_user
@@ -22,8 +22,17 @@ def _profile_response(request: Request, db: Session, viewer: User, owner: User, 
         .where(ShelfEntry.user_id == owner.id, ShelfEntry.state == estado)
         .order_by(ShelfEntry.updated_at.desc())
     ).all()
+    counts = dict(
+        db.execute(
+            select(ShelfEntry.state, func.count())
+            .where(ShelfEntry.user_id == owner.id)
+            .group_by(ShelfEntry.state)
+        ).all()
+    )
     is_me = viewer.id == owner.id
     context = {
+        "read_count": counts.get("read", 0),
+        "reading_count": counts.get("reading", 0),
         "active": "profile" if is_me else "search",
         "owner": owner,
         "is_me": is_me,

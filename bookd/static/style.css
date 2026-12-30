@@ -144,3 +144,5 @@ a.title, .title { color: var(--ink); font-weight: 600; font-size: 1.1rem; line-h
 .theme-switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); }
 .club-book { display: flex; gap: 14px; }
 .club-book .cover { width: 72px; flex: none; }
+.av { width: 72px; height: 72px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
+  display: grid; place-items: center; font: 600 1.8rem "Newsreader", Georgia, serif; margin: 6px auto 8px; }

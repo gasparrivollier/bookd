@@ -1,13 +1,17 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}{{ owner.display_name }} · Bookd{% endblock %}
 {% block content %}
-<h1>{{ owner.display_name }}</h1>
-<p class="muted">{{ following_count }} siguiendo</p>
-{% if is_me %}
-<form method="post" action="/salir"><button class="quiet">Cerrar sesión</button></form>
-{% else %}
-{% include "_follow_button.html" %}
-{% endif %}
+<section class="profile-head">
+  <div class="av" aria-hidden="true">{{ owner.display_name[:1] | upper }}</div>
+  <h1>{{ owner.display_name }}</h1>
+  <div class="stats">
+    <div><b>{{ read_count }}</b><span>leídos</span></div>
+    <div><b>{{ reading_count }}</b><span>leyendo</span></div>
+    <div><b>{{ following_count }}</b><span>siguiendo</span></div>
+  </div>
+  {% if not is_me %}{% include "_follow_button.html" %}{% endif %}
+</section>
 <nav class="tabs" aria-label="Estantería">
   {% for key, label in tabs %}
   <a href="?estado={{ key }}" class="{% if key == estado %}on{% endif %}">{{ label }}</a>
@@ -24,5 +28,16 @@
 </div>
 {% else %}
 <p class="empty">Todavía no hay libros acá.</p>
+{% endif %}
+{% if is_me %}
+<div class="theme-switch">
+  <span>{{ icon("moon") }} Tema</span>
+  <div class="opts" role="group" aria-label="Tema">
+    <button type="button" data-theme-choice="light" aria-pressed="false">Claro</button>
+    <button type="button" data-theme-choice="dark" aria-pressed="false">Oscuro</button>
+    <button type="button" data-theme-choice="auto" aria-pressed="true">Auto</button>
+  </div>
+</div>
+<form method="post" action="/salir"><button class="quiet">{{ icon("sign-out") }} Cerrar sesión</button></form>
 {% endif %}
 {% endblock %}
