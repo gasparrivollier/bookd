@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Litterato{% endblock %}
+{% block back %}{% from "_back.html" import back %}{{ back("/buscar") }}{% endblock %}
 {% block content %}
 <p class="notice">No pudimos cargar este libro ahora. Probá de nuevo en un rato.</p>
 {% endblock %}

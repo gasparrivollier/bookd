@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ book.title }} · Litterato{% endblock %}
+{% block back %}{% from "_back.html" import back %}{{ back("/buscar") }}{% endblock %}
 {% block content %}
 <div class="book-head">
   {% if book.cover_url %}
@@ -9,6 +10,7 @@
   {% endif %}
   <h1>{{ book.title }}</h1>
   <p class="muted">{{ book.author or "Autor desconocido" }}{% if book.year %} · {{ book.year }}{% endif %}</p>
+  {% if stats and stats.raters %}<p class="general-rating" title="Promedio de los lectores de Litterato"><span class="star">★</span> {{ stats.average | avg_stars }} <span class="muted">({{ stats.raters }})</span></p>{% endif %}
 </div>
 {% include "_shelf_buttons.html" %}
 {% if reviews %}

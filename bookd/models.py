@@ -73,6 +73,7 @@ class ShelfEntry(Base):
     imported: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     # Imported without a catalog match; waiting in the reader's "Por vincular" inbox.
     pending_link: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    favorite: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     want_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

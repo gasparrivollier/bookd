@@ -9,7 +9,7 @@ from bookd.auth import require_user
 from bookd.catalog import BookHit, Catalog, CatalogUnavailable, get_catalog, save_book
 from bookd.db import get_db
 from bookd.models import Book, Follow, ShelfEntry, User
-from bookd.shelf import remove_entry, set_review, set_state
+from bookd.shelf import book_stats, remove_entry, set_favorite, set_review, set_state
 from bookd.templating import templates
 
 router = APIRouter()
@@ -99,6 +99,7 @@ def book_page(
         "entry": entry,
         "sheet_open": sheet_open,
         "reviews": _followed_reviews(db, user, book),
+        "stats": book_stats(db, book) if isinstance(book, Book) else None,
         **_sheet_context(entry, reread_mode=sheet_open and relectura == "1"),
     }
     return templates.TemplateResponse(request, "book.html", context)
@@ -133,6 +134,26 @@ def change_state(
         return templates.TemplateResponse(request, "_shelf_buttons.html", context)
     suffix = "?resenar=1" if estado == "read" else ""
     return RedirectResponse(f"/libro/{open_library_id}{suffix}", status_code=303)
+
+
+@router.post("/libro/{open_library_id}/favorito")
+def toggle_favorite(
+    request: Request,
+    open_library_id: str,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+    catalog: Catalog = Depends(get_catalog),
+):
+    book = _book_for_write(db, catalog, open_library_id)
+    entry = _own_entry(db, user, book)
+    if entry is None:
+        raise HTTPException(status_code=400, detail="Primero poné el libro en tu estantería")
+    set_favorite(db, user, book, not entry.favorite)
+    db.commit()
+    if request.headers.get("HX-Request"):
+        context = {"book": book, "entry": entry, "sheet_open": False, **_sheet_context(entry)}
+        return templates.TemplateResponse(request, "_shelf_buttons.html", context)
+    return RedirectResponse(f"/libro/{open_library_id}", status_code=303)
 
 
 @router.post("/libro/{open_library_id}/resena")

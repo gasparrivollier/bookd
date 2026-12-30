@@ -11,6 +11,11 @@
     {% endfor %}
   </form>
   {% if entry %}
+  <form class="fav-row" method="post" action="/libro/{{ book.open_library_id }}/favorito" hx-post="/libro/{{ book.open_library_id }}/favorito" hx-target="#shelf" hx-swap="outerHTML">
+    <button class="fav{% if entry.favorite %} on{% endif %}" aria-pressed="{{ 'true' if entry.favorite else 'false' }}">
+      {{ icon("heart", fill=entry.favorite) }}<span>Favorito</span>
+    </button>
+  </form>
   <form method="post" action="/libro/{{ book.open_library_id }}/estado" hx-post="/libro/{{ book.open_library_id }}/estado" hx-target="#shelf" hx-swap="outerHTML">
     <button name="estado" value="none" class="quiet">Quitar de mi estantería</button>
   </form>

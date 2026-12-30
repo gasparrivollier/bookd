@@ -17,7 +17,7 @@
   <script src="/static/theme.js" defer></script>
 </head>
 <body>
-  <main>{% block content %}{% endblock %}</main>
+  <main>{% block back %}{% endblock %}{% block content %}{% endblock %}</main>
   {% if active %}
   <nav class="tabbar" aria-label="Navegación principal">
     {% for key, href, ico, label in [

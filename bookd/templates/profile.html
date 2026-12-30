@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% block title %}{{ owner.first_name }} · Litterato{% endblock %}
+{% block back %}{% from "_back.html" import back %}{% if not is_me %}{{ back("/buscar") }}{% endif %}{% endblock %}
 {% block content %}
 <section class="profile-head">
   <div class="av" aria-hidden="true">{{ owner.first_name[:1] | upper }}</div>
@@ -66,6 +67,7 @@
     </select>
   </label>
   {% endif %}
+  <label class="fav-filter"><input type="checkbox" name="favoritos" value="1" {% if view.favorites_only %}checked{% endif %}>{{ icon("heart", fill=True) }} Solo favoritos</label>
   <noscript><button class="button">Aplicar</button></noscript>
 </form>
 {% endif %}
@@ -77,7 +79,9 @@
   <a class="tile" href="/libro/{{ e.book.open_library_id }}">
     {% if e.book.cover_url %}<img class="cover" src="{{ e.book.cover_url }}" alt="{{ e.book.title }}" loading="lazy">
     {% else %}<div class="cover placeholder">{{ e.book.title }}</div>{% endif %}
-    {% if estado == "read" and e.half_stars %}<span class="rate" title="{{ e.half_stars | stars }}">{{ e.half_stars | stars }}</span>{% endif %}
+    {% if view.sort == "general" and general.get(e.book_id) %}<span class="rate general" title="Rating general (usuarios)">★ {{ (general[e.book_id] / 2) | avg_stars }} ({{ general_n[e.book_id] }})</span>
+    {% elif estado == "read" and e.half_stars %}<span class="rate" title="{{ e.half_stars | stars }}">{{ e.half_stars | stars }}</span>{% endif %}
+    {% if e.favorite %}<span class="fav-badge" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}
   </a>
   {% endfor %}
 </div>

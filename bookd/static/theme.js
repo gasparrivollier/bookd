@@ -22,3 +22,13 @@
   });
   mark();
 })();
+
+// "Volver": go back in history when we came from this site, else follow the link.
+document.addEventListener("click", function (e) {
+  var a = e.target.closest("a.back");
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  if (history.length > 1 && document.referrer.indexOf(location.origin) === 0) {
+    e.preventDefault();
+    history.back();
+  }
+});
