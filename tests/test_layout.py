@@ -72,4 +72,4 @@ def test_stars_filter():
 
 def test_login_page_offers_google_and_tagline(client):
     html = client.get("/ingresar").text
-    assert 'href="/auth/google"' in html and "Bookd" in html
+    assert 'href="/auth/google"' in html and "Litterato" in html

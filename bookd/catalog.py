@@ -72,7 +72,7 @@ def _to_hit(doc: dict) -> BookHit:
 
 @lru_cache
 def _client() -> httpx.Client:
-    return httpx.Client(timeout=5.0, headers={"User-Agent": "Bookd/0.1"})
+    return httpx.Client(timeout=5.0, headers={"User-Agent": "Litterato/0.1"})
 
 
 def get_catalog() -> Catalog:
