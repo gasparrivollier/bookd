@@ -110,3 +110,22 @@ test('theme switch persists across reloads and auto clears it', async ({ browser
   await ana.getByRole('button', { name: 'Auto' }).click();
   await expect(ana.locator('html')).not.toHaveAttribute('data-theme', /.+/);
 });
+
+test('re-read: second read keeps the first one in the history', async ({ browser }) => {
+  const ana = await signIn(browser, 'Relee');
+  await openBook(ana, 'cien', 'Cien años de soledad');
+  await ana.getByRole('button', { name: 'Leído' }).click();
+  await ana.locator('label[for="hs8"]').click();
+  await ana.getByRole('textbox', { name: /Reseña/ }).fill('Primera lectura');
+  await ana.getByRole('button', { name: 'Guardar' }).click();
+  await expect(ana.getByText('Primera lectura')).toBeVisible();
+  await ana.getByRole('link', { name: 'Registrar otra lectura' }).click();
+  await expect(ana.getByLabel('Es una relectura')).toBeChecked();
+  await ana.locator('label[for="hs10"]').click();
+  await ana.getByRole('textbox', { name: /Reseña/ }).fill('Segunda lectura');
+  await ana.getByRole('button', { name: 'Guardar' }).click();
+  await expect(ana.getByText('Leído 2 veces')).toBeVisible();
+  await expect(ana.getByText('Segunda lectura')).toBeVisible();
+  await expect(ana.getByText('Lecturas anteriores')).toBeVisible();
+  await expect(ana.getByText('Primera lectura')).toBeVisible();
+});

@@ -17,11 +17,25 @@
   {% endif %}
   {% if entry and entry.state == "read" and not sheet_open %}
   <div class="card">
-    <h2>Tu reseña</h2>
+    <h2>{% if entry.read_count > 1 %}Leído {{ entry.read_count }} veces{% else %}Tu reseña{% endif %}</h2>
+    {% if entry.read_at %}<div class="muted">Terminado el {{ entry.read_at | day }}</div>{% endif %}
     {% if entry.half_stars %}<div class="stars">{{ entry.half_stars | stars }}</div>{% endif %}
     {% if entry.review %}<p class="rev">{{ entry.review }}</p>{% endif %}
-    <a href="/libro/{{ book.open_library_id }}?resenar=1">{{ "Editar reseña" if (entry.half_stars or entry.review) else "Escribir reseña" }}</a>
+    <p class="card-links">
+      <a href="/libro/{{ book.open_library_id }}?resenar=1">{{ "Editar reseña" if (entry.half_stars or entry.review) else "Escribir reseña" }}</a>
+      <a href="/libro/{{ book.open_library_id }}?resenar=1&amp;relectura=1">Registrar otra lectura</a>
+    </p>
   </div>
+  {% if entry.past_reads %}
+  <h2>Lecturas anteriores</h2>
+  {% for p in entry.past_reads %}
+  <div class="card">
+    <div class="muted">{{ p.read_at | day }}</div>
+    {% if p.half_stars %}<div class="stars">{{ p.half_stars | stars }}</div>{% endif %}
+    {% if p.review %}<p class="rev">{{ p.review }}</p>{% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
   {% endif %}
   {% if entry and entry.state == "read" and sheet_open %}
   <div class="dim"></div>
@@ -31,9 +45,15 @@
     <span class="title">{{ book.title }}</span>
     <div class="muted">Marcado como leído</div>
     <div class="sec">Tu puntuación</div>
-    {% include "_rating.html" %}
+    {% with entry=(None if reread_mode else entry) %}{% include "_rating.html" %}{% endwith %}
+    <div class="sec"><label for="fecha">Terminé el</label></div>
+    <input type="date" id="fecha" name="fecha" value="{{ read_date }}" max="{{ today }}">
+    {% if has_prior or reread_mode %}
+    <label class="switch-row"><span>{{ icon("arrows-clockwise") }} Es una relectura</span>
+      <input type="checkbox" name="relectura" value="1"{% if reread_mode %} checked{% endif %}></label>
+    {% endif %}
     <div class="sec"><label for="texto">Reseña (opcional)</label></div>
-    <textarea id="texto" name="texto" maxlength="5000" placeholder="¿Qué te pareció?">{{ entry.review or "" }}</textarea>
+    <textarea id="texto" name="texto" maxlength="5000" placeholder="¿Qué te pareció?">{{ "" if reread_mode else (entry.review or "") }}</textarea>
     <button class="primary full">Guardar</button>
   </form>
   {% endif %}

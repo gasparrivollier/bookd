@@ -166,3 +166,9 @@ a .cover.placeholder { color: var(--muted); text-decoration: none; }
 form:has(> button.quiet) { text-align: center; }
 .card .rating label, .sheet .rating label { margin: 0; font-size: inherit; font-weight: 400; display: block; }
 .card .rating-clear label { margin: 0; font-size: inherit; font-weight: 400; display: inline; }
+
+.card-links { display: flex; gap: 16px; flex-wrap: wrap; margin: 10px 0 0; }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; font-size: .95rem; cursor: pointer; }
+.switch-row .ic { color: var(--accent); width: 18px; height: 18px; margin-right: 4px; }
+.switch-row input { width: 22px; height: 22px; accent-color: var(--accent); }
+input[type=date] { width: 100%; min-height: 46px; padding: 10px 14px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); font: inherit; }

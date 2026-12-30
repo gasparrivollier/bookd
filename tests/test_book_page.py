@@ -166,3 +166,77 @@ def test_book_page_shows_reviews_from_followed_people_only(client, catalog, db, 
     db.flush()
     html = client.get("/libro/OL1W").text
     assert "Reseña de Leo" in html and "Reseña de Pedro" not in html
+
+
+def _read_with_review(db, ana, text="Primera vez", stars=8):
+    save_book(db, HIT)
+    book = db.query(Book).one()
+    set_state(db, ana, book, "read")
+    set_review(db, ana, book, stars, text)
+    return book
+
+
+def test_sheet_has_date_and_reread_switch_when_there_is_prior_data(client, catalog, db, ana):
+    _read_with_review(db, ana)
+    html = client.get("/libro/OL1W?resenar=1").text
+    assert 'type="date"' in html and 'name="fecha"' in html
+    assert 'name="relectura"' in html and 'name="relectura" value="1" checked' not in html
+
+
+def test_first_read_sheet_has_date_but_no_reread_switch(client, catalog, ana):
+    catalog.books = [HIT]
+    client.post("/libro/OL1W/estado", data={"estado": "read"})
+    html = client.get("/libro/OL1W?resenar=1").text
+    assert 'name="fecha"' in html and 'name="relectura"' not in html
+
+
+def test_reread_link_opens_sheet_with_switch_on_and_blank_fields(client, catalog, db, ana):
+    _read_with_review(db, ana, text="Primera vez", stars=8)
+    assert "/libro/OL1W?resenar=1&amp;relectura=1" in client.get("/libro/OL1W").text
+    html = client.get("/libro/OL1W?resenar=1&relectura=1").text
+    assert 'name="relectura" value="1" checked' in html
+    assert "Primera vez" not in html and 'name="half_stars" value="8" checked' not in html
+    assert 'name="half_stars" value="" checked' in html
+
+
+def test_saving_a_reread_archives_and_page_shows_history(client, catalog, db, ana):
+    _read_with_review(db, ana, text="Primera vez", stars=8)
+    response = client.post(
+        "/libro/OL1W/resena",
+        data={"half_stars": "10", "texto": "Segunda vez", "relectura": "1", "fecha": "2026-01-02"},
+        follow_redirects=False,
+    )
+    assert response.status_code == 303 and response.headers["location"] == "/libro/OL1W"
+    html = client.get("/libro/OL1W").text
+    assert "Leído 2 veces" in html and "Segunda vez" in html
+    assert "Lecturas anteriores" in html and "Primera vez" in html
+
+
+def test_single_read_does_not_say_times(client, catalog, db, ana):
+    _read_with_review(db, ana)
+    assert "veces" not in client.get("/libro/OL1W").text
+
+
+def test_finish_date_is_saved_and_shown(client, catalog, db, ana):
+    book = _read_with_review(db, ana)
+    client.post("/libro/OL1W/resena", data={"half_stars": "8", "texto": "x", "fecha": "2025-06-15"})
+    db.expire_all()
+    assert db.query(ShelfEntry).filter_by(book_id=book.id).one().read_at.date().isoformat() == (
+        "2025-06-15"
+    )
+    assert 'value="2025-06-15"' in client.get("/libro/OL1W?resenar=1").text
+
+
+@pytest.mark.parametrize("fecha", ["no-es-fecha", "2999-01-01", "2025-13-45"])
+def test_bad_or_future_date_is_400(client, catalog, db, ana, fecha):
+    _read_with_review(db, ana)
+    response = client.post("/libro/OL1W/resena", data={"half_stars": "8", "fecha": fecha})
+    assert response.status_code == 400
+
+
+def test_empty_date_keeps_current_one(client, catalog, db, ana):
+    book = _read_with_review(db, ana)
+    before = db.query(ShelfEntry).filter_by(book_id=book.id).one().read_at
+    client.post("/libro/OL1W/resena", data={"half_stars": "8", "texto": "x", "fecha": ""})
+    db.expire_all()
+    assert db.query(ShelfEntry).filter_by(book_id=book.id).one().read_at == before

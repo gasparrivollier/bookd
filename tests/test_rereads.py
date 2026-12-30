@@ -69,3 +69,9 @@ def test_removing_entry_removes_archived_reads(db, reader, book):
     set_review(db, reader, book, 6, "dos", reread=True)
     remove_entry(db, reader, book)
     assert db.query(PastRead).count() == 0
+
+
+def test_day_filter_is_spanish_short_date():
+    from bookd.templating import day
+
+    assert day(datetime(2025, 6, 15, 12, tzinfo=UTC)) == "15 jun 2025"
