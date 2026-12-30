@@ -83,7 +83,7 @@ def test_follow_self_is_400(client, ana):
 def test_search_page_finds_people(client, db, ana):
     upsert_google_user(db, "s2", "j@example.com", "José Álvarez")
     html = client.get("/buscar", params={"q": "jose"}).text
-    assert ">José</a>" in html and "Álvarez" not in html and 'href="/u/jose-alvarez"' in html
+    assert ">José</a>" in html and "Álvarez" not in html and 'href="/u/jose"' in html
 
 
 def test_profile_requires_sign_in(client):

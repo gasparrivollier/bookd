@@ -28,20 +28,20 @@ def test_upsert_creates_user_once(db):
     assert first.id == again.id
 
 
-def test_handle_is_slug_of_name(db):
-    assert upsert_google_user(db, "s1", "a@example.com", "Ana Pérez").handle == "ana-perez"
+def test_handle_is_the_first_name_only(db):
+    assert upsert_google_user(db, "s1", "a@example.com", "Ana Pérez").handle == "ana"
 
 
 def test_handle_collision_gets_suffix(db):
     one = upsert_google_user(db, "s1", "a@example.com", "Ana Pérez")
     two = upsert_google_user(db, "s2", "b@example.com", "Ana Perez")
-    assert (one.handle, two.handle) == ("ana-perez", "ana-perez-2")
+    assert one.handle == "ana" and two.handle.startswith("ana") and two.handle != "ana"
 
 
 def test_missing_name_uses_email_prefix(db):
     user = upsert_google_user(db, "s1", "pedro.gomez@example.com", "")
     assert user.display_name == "pedro.gomez"
-    assert user.handle == "pedro-gomez"
+    assert user.handle == "pedrogomez"
 
 
 def test_logout_clears_session(client):

@@ -67,13 +67,13 @@ def followers_list(db: Session, user: User, limit: int = 500) -> list[User]:
 
 
 def search_people(db: Session, query: str, limit: int = 20) -> list[User]:
-    needle = fold(query)
+    needle = fold(query).removeprefix("@")
     if not needle:
         return []
     stmt = (
         select(User)
         .where(User.search_name.contains(needle, autoescape=True))
-        .order_by(User.display_name)
+        .order_by((User.handle == needle).desc(), User.display_name)
         .limit(limit)
     )
     return list(db.scalars(stmt))

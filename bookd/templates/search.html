@@ -18,7 +18,7 @@
 {% if people %}
 <h2>Personas</h2>
 {% for p in people %}
-<div class="row"><a class="title" href="/u/{{ p.handle }}">{{ p.first_name }}</a></div>
+<div class="row"><a class="title" href="/u/{{ p.handle }}">{{ p.first_name }}</a><span class="muted handle">@{{ p.handle }}</span></div>
 {% endfor %}
 {% endif %}
 {% endblock %}

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -17,6 +17,7 @@ from bookd.social import (
     unfollow,
 )
 from bookd.templating import templates
+from bookd.usernames import change_username, resolve
 
 router = APIRouter()
 
@@ -91,11 +92,11 @@ def my_profile(
     return _profile_response(request, db, user, user, estado)
 
 
-def _by_handle(db: Session, handle: str) -> User:
-    owner = db.scalar(select(User).where(User.handle == handle))
-    if owner is None:
+def _by_handle(db: Session, handle: str) -> tuple[User, bool]:
+    found = resolve(db, handle)
+    if found is None:
         raise HTTPException(status_code=404, detail="Persona no encontrada")
-    return owner
+    return found
 
 
 @router.get("/u/{handle}")
@@ -106,11 +107,17 @@ def profile(
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
-    return _profile_response(request, db, user, _by_handle(db, handle), estado)
+    owner, old_address = _by_handle(db, handle)
+    if old_address:
+        return RedirectResponse(f"/u/{owner.handle}", status_code=301)
+    return _profile_response(request, db, user, owner, estado)
 
 
 def _follow_list(request: Request, db: Session, viewer: User, handle: str, *, followers: bool):
-    owner = _by_handle(db, handle)
+    owner, old_address = _by_handle(db, handle)
+    if old_address:
+        suffix = "seguidores" if followers else "siguiendo"
+        return RedirectResponse(f"/u/{owner.handle}/{suffix}", status_code=301)
     is_me = viewer.id == owner.id
     if followers:
         people = followers_list(db, owner)
@@ -161,7 +168,7 @@ def followers_page(
 
 
 def _follow_change(request: Request, handle: str, user: User, db: Session, *, add: bool):
-    target = _by_handle(db, handle)
+    target, _ = _by_handle(db, handle)
     try:
         follow(db, user, target) if add else unfollow(db, user, target)
     except ValueError:
@@ -170,7 +177,7 @@ def _follow_change(request: Request, handle: str, user: User, db: Session, *, ad
     if request.headers.get("HX-Request"):
         context = {"owner": target, "following": add}
         return templates.TemplateResponse(request, "_follow_button.html", context)
-    return RedirectResponse(f"/u/{handle}", status_code=303)
+    return RedirectResponse(f"/u/{target.handle}", status_code=303)
 
 
 @router.post("/u/{handle}/seguir")
@@ -191,3 +198,25 @@ def unfollow_user(
     db: Session = Depends(get_db),
 ):
     return _follow_change(request, handle, user, db, add=False)
+
+
+@router.get("/perfil/usuario")
+def username_form(request: Request, user: User = Depends(require_user)):
+    return templates.TemplateResponse(
+        request, "username_form.html", {"active": "profile", "value": user.handle}
+    )
+
+
+@router.post("/perfil/usuario")
+def username_submit(
+    request: Request,
+    usuario: str = Form(""),
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    error = change_username(db, user, usuario)
+    if error:
+        context = {"active": "profile", "value": usuario.strip().removeprefix("@"), "error": error}
+        return templates.TemplateResponse(request, "username_form.html", context, status_code=400)
+    db.commit()
+    return RedirectResponse("/perfil", status_code=303)

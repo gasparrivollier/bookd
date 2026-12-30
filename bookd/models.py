@@ -43,6 +43,15 @@ class User(Base):
         return parts[0] if parts else ""
 
 
+class UsernameAlias(Base):
+    """A username someone used to have: old profile addresses keep redirecting."""
+
+    __tablename__ = "username_aliases"
+
+    handle: Mapped[str] = mapped_column(String(60), primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+
+
 class Book(Base):
     __tablename__ = "books"
 
