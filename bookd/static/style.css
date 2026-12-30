@@ -288,3 +288,8 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 #install-ios::backdrop { background: rgba(0, 0, 0, .5); }
 #install-ios h2 { margin: 0 0 8px; font-size: 1.2rem; text-transform: none; letter-spacing: 0; color: var(--ink); }
 #install-ios ol { padding-left: 20px; margin: 0 0 16px; line-height: 1.7; }
+
+/* Date as day / month / year selects */
+.date-select { display: grid; grid-template-columns: 1fr 2fr 1.3fr; gap: 8px; }
+.date-select select { width: 100%; }
+a.button.primary { display: inline-block; text-decoration: none; text-align: center; }

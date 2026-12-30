@@ -22,8 +22,8 @@
     {% if entry.half_stars or entry.favorite %}<div class="stars">{{ entry.half_stars | stars }}{% if entry.favorite %} <span class="fav-mark" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}</div>{% endif %}
     {% if entry.review %}<p class="rev">{{ entry.review }}</p>{% endif %}
     <p class="card-links">
-      <a href="/libro/{{ book.open_library_id }}?resenar=1">{{ "Editar reseña" if (entry.half_stars or entry.review) else "Escribir reseña" }}</a>
-      <a href="/libro/{{ book.open_library_id }}?resenar=1&amp;relectura=1">Registrar otra lectura</a>
+      <a href="/libro/{{ book.open_library_id }}?resenar=1" hx-get="/libro/{{ book.open_library_id }}?resenar=1" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">{{ "Editar reseña" if (entry.half_stars or entry.review) else "Escribir reseña" }}</a>
+      <a href="/libro/{{ book.open_library_id }}?resenar=1&amp;relectura=1" hx-get="/libro/{{ book.open_library_id }}?resenar=1&amp;relectura=1" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Registrar otra lectura</a>
     </p>
   </div>
   {% if entry.past_reads %}
@@ -37,26 +37,9 @@
   {% endfor %}
   {% endif %}
   {% endif %}
-  {% if entry and entry.state == "read" and sheet_open %}
-  <div class="dim"></div>
-  <form class="sheet" method="post" action="/libro/{{ book.open_library_id }}/resena" aria-label="Reseña de {{ book.title }}">
-    <div class="grab"></div>
-    <a class="close" href="/libro/{{ book.open_library_id }}" aria-label="Cerrar">Cerrar</a>
-    <span class="title">{{ book.title }}</span>
-    <div class="muted">Marcado como leído</div>
-    <div class="sec">Tu puntuación</div>
-    {% with entry=(None if reread_mode else entry) %}{% include "_rating.html" %}{% endwith %}
-    <label class="heart-toggle"><input type="checkbox" name="favorito" value="1"{% if entry.favorite %} checked{% endif %}>
-      <span class="hearts">{{ icon("heart") }}{{ icon("heart", fill=True) }}</span> Favorito</label>
-    <div class="sec"><label for="fecha">Terminé el</label></div>
-    <input type="date" id="fecha" name="fecha" value="{{ read_date }}" max="{{ today }}">
-    {% if has_prior or reread_mode %}
-    <label class="switch-row"><span>{{ icon("arrows-clockwise") }} Es una relectura</span>
-      <input type="checkbox" name="relectura" value="1"{% if reread_mode %} checked{% endif %}></label>
-    {% endif %}
-    <div class="sec"><label for="texto">Reseña (opcional)</label></div>
-    <textarea id="texto" name="texto" maxlength="5000" placeholder="¿Qué te pareció?">{{ "" if reread_mode else (entry.review or "") }}</textarea>
-    <button class="primary full">Guardar</button>
-  </form>
+  {% if sheet_open and entry and entry.state == "read" %}
+  {% with sheet_action="/libro/" ~ book.open_library_id ~ "/resena", sheet_close="/libro/" ~ book.open_library_id %}
+  {% include "_review_sheet.html" %}
+  {% endwith %}
   {% endif %}
 </div>

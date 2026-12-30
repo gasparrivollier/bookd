@@ -20,6 +20,7 @@ from bookd.clubs import (
 from bookd.config import get_settings
 from bookd.db import get_db
 from bookd.models import Club, ShelfEntry, User
+from bookd.review_sheet import parse_finish_date, sheet_context
 from bookd.templating import templates
 
 router = APIRouter()
@@ -75,6 +76,8 @@ def club_page(
     request: Request,
     club_id: int,
     q: str = "",
+    resenar: str = "",
+    relectura: str = "",
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
     catalog: Catalog = Depends(get_catalog),
@@ -104,6 +107,10 @@ def club_page(
         "reviewed": reviewed,
         "total": total,
         "my_entry": my_entry if my_entry and my_entry.club_id == club.id else None,
+        "entry": my_entry,
+        "book": current.book if current else None,
+        "sheet_open": resenar == "1" and current is not None,
+        **sheet_context(my_entry, reread_mode=relectura == "1" and my_entry is not None),
         "reviews": club_reviews(db, club),
         "past": past_books(db, club),
         "q": q,
@@ -141,13 +148,28 @@ def review(
     club_id: int,
     half_stars: str = Form(""),
     texto: str = Form(""),
+    favorito: str = Form(""),
+    relectura: str = Form(""),
+    fecha: str = Form(""),
+    dia: str = Form(""),
+    mes: str = Form(""),
+    anio: str = Form(""),
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
 ):
     club = _member_club(db, user, club_id)
     try:
-        stars = int(half_stars) if half_stars.strip() else None
-        club_review(db, user, club, stars, texto)
+        stars = int(half_stars.strip()) if half_stars.strip() else None
+        club_review(
+            db,
+            user,
+            club,
+            stars,
+            texto,
+            favorite=favorito == "1",
+            reread=relectura == "1",
+            finished_on=parse_finish_date(dia, mes, anio, fecha),
+        )
     except ValueError:
         raise HTTPException(
             status_code=400, detail="Reseña inválida o el club no tiene libro"

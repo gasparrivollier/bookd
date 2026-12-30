@@ -179,7 +179,7 @@ def _read_with_review(db, ana, text="Primera vez", stars=8):
 def test_sheet_has_date_and_reread_switch_when_there_is_prior_data(client, catalog, db, ana):
     _read_with_review(db, ana)
     html = client.get("/libro/OL1W?resenar=1").text
-    assert 'type="date"' in html and 'name="fecha"' in html
+    assert '<select name="dia"' in html
     assert 'name="relectura"' in html and 'name="relectura" value="1" checked' not in html
 
 
@@ -187,7 +187,7 @@ def test_first_read_sheet_has_date_but_no_reread_switch(client, catalog, ana):
     catalog.books = [HIT]
     client.post("/libro/OL1W/estado", data={"estado": "read"})
     html = client.get("/libro/OL1W?resenar=1").text
-    assert 'name="fecha"' in html and 'name="relectura"' not in html
+    assert '<select name="dia"' in html and 'name="relectura"' not in html
 
 
 def test_reread_link_opens_sheet_with_switch_on_and_blank_fields(client, catalog, db, ana):
@@ -224,7 +224,8 @@ def test_finish_date_is_saved_and_shown(client, catalog, db, ana):
     assert db.query(ShelfEntry).filter_by(book_id=book.id).one().read_at.date().isoformat() == (
         "2025-06-15"
     )
-    assert 'value="2025-06-15"' in client.get("/libro/OL1W?resenar=1").text
+    sheet = client.get("/libro/OL1W?resenar=1").text
+    assert '<option value="15" selected>' in sheet and '<option value="2025" selected>' in sheet
 
 
 @pytest.mark.parametrize("fecha", ["no-es-fecha", "2999-01-01", "2025-13-45"])

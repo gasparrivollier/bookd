@@ -1,5 +1,5 @@
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -120,7 +120,15 @@ def review_progress(db: Session, club: Club) -> tuple[int, int]:
 
 
 def club_review(
-    db: Session, user: User, club: Club, half_stars: int | None, text: str | None
+    db: Session,
+    user: User,
+    club: Club,
+    half_stars: int | None,
+    text: str | None,
+    *,
+    favorite: bool | None = None,
+    reread: bool = False,
+    finished_on: date | None = None,
 ) -> ShelfEntry:
     if not is_member(db, user, club):
         raise PermissionError("only members can review for the club")
@@ -128,4 +136,14 @@ def club_review(
     if current is None:
         raise ValueError("the club has no current book")
     set_state(db, user, current.book, "read")
-    return set_review(db, user, current.book, half_stars, text, club_id=club.id)
+    return set_review(
+        db,
+        user,
+        current.book,
+        half_stars,
+        text,
+        club_id=club.id,
+        reread=reread,
+        finished_on=finished_on,
+        favorite=favorite,
+    )

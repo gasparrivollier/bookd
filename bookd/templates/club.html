@@ -16,13 +16,20 @@
     <p><strong>{{ reviewed }} de {{ total }} reseñas</strong></p>
   </div>
 </div>
-<form class="card" method="post" action="/club/{{ club.id }}/resena">
-  <div class="sec">Tu puntuación</div>
-  {% with entry=my_entry %}{% include "_rating.html" %}{% endwith %}
-  <div class="sec"><label for="texto">Tu reseña</label></div>
-  <textarea id="texto" name="texto" maxlength="5000" placeholder="¿Qué te pareció?">{{ (my_entry.review if my_entry else "") or "" }}</textarea>
-  <p><button class="primary">Escribir mi reseña</button></p>
-</form>
+<div class="card">
+  {% if my_entry %}
+  <h2>Tu reseña</h2>
+  {% if my_entry.read_at %}<div class="muted">Terminado el {{ my_entry.read_at | day }}</div>{% endif %}
+  {% if my_entry.half_stars or my_entry.favorite %}<div class="stars">{{ my_entry.half_stars | stars }}{% if my_entry.favorite %} <span class="fav-mark" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}</div>{% endif %}
+  {% if my_entry.review %}<p class="rev">{{ my_entry.review }}</p>{% endif %}
+  {% endif %}
+  <p><a class="button primary" href="/club/{{ club.id }}?resenar=1" hx-get="/club/{{ club.id }}?resenar=1" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">{{ "Editar mi reseña" if my_entry else "Escribir mi reseña" }}</a></p>
+</div>
+{% if sheet_open %}
+{% with sheet_action="/club/" ~ club.id ~ "/resena", sheet_close="/club/" ~ club.id %}
+{% include "_review_sheet.html" %}
+{% endwith %}
+{% endif %}
 {% for r in reviews %}
 <div class="card">
   <a href="/u/{{ r.user.handle }}"><strong>{{ r.user.first_name }}</strong></a>

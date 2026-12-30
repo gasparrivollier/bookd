@@ -1,5 +1,3 @@
-from datetime import UTC, date, datetime
-
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import or_, select
@@ -9,6 +7,7 @@ from bookd.auth import require_user
 from bookd.catalog import BookHit, Catalog, CatalogUnavailable, get_catalog, save_book
 from bookd.db import get_db
 from bookd.models import Book, Follow, ShelfEntry, User
+from bookd.review_sheet import parse_finish_date, sheet_context
 from bookd.shelf import book_stats, remove_entry, set_review, set_state
 from bookd.templating import templates
 
@@ -60,21 +59,6 @@ def _followed_reviews(db: Session, user: User, book: Book | BookHit) -> list[She
     )
 
 
-def _sheet_context(entry: ShelfEntry | None, reread_mode: bool = False) -> dict:
-    """What the review sheet needs: the finish date, whether to offer the re-read switch."""
-    today = datetime.now(UTC).date()
-    read_date = today
-    if entry is not None and entry.read_at is not None and not reread_mode:
-        read_date = entry.read_at.date()
-    has_prior = entry is not None and bool(entry.half_stars or entry.review or entry.past_reads)
-    return {
-        "today": today.isoformat(),
-        "read_date": read_date.isoformat(),
-        "reread_mode": reread_mode,
-        "has_prior": has_prior,
-    }
-
-
 @router.get("/libro/{open_library_id}")
 def book_page(
     request: Request,
@@ -100,7 +84,7 @@ def book_page(
         "sheet_open": sheet_open,
         "reviews": _followed_reviews(db, user, book),
         "stats": book_stats(db, book) if isinstance(book, Book) else None,
-        **_sheet_context(entry, reread_mode=sheet_open and relectura == "1"),
+        **sheet_context(entry, reread_mode=sheet_open and relectura == "1"),
     }
     return templates.TemplateResponse(request, "book.html", context)
 
@@ -129,7 +113,7 @@ def change_state(
             "book": book,
             "entry": entry,
             "sheet_open": estado == "read",
-            **_sheet_context(entry),
+            **sheet_context(entry),
         }
         return templates.TemplateResponse(request, "_shelf_buttons.html", context)
     suffix = "?resenar=1" if estado == "read" else ""
@@ -143,6 +127,9 @@ def save_review(
     texto: str = Form(""),
     relectura: str = Form(""),
     fecha: str = Form(""),
+    dia: str = Form(""),
+    mes: str = Form(""),
+    anio: str = Form(""),
     favorito: str = Form(""),
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
@@ -151,7 +138,7 @@ def save_review(
     book = _book_for_write(db, catalog, open_library_id)
     try:
         stars = int(half_stars) if half_stars.strip() else None
-        finished_on = date.fromisoformat(fecha.strip()) if fecha.strip() else None
+        finished_on = parse_finish_date(dia, mes, anio, fecha)
         set_review(
             db,
             user,

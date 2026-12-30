@@ -78,12 +78,15 @@ test('club: admin creates, member joins by link, both review, progress shows 2 d
   await member.goto(link);
   await expect(member.getByRole('heading', { name: `Jueves ${run}` })).toBeVisible();
   await expect(member.getByText('0 de 2 reseñas')).toBeVisible();
+  await member.getByRole('link', { name: 'Escribir mi reseña' }).click();
   await member.locator('label[for="hs8"]').click();
-  await member.getByLabel('Tu reseña').fill('Muy bueno');
-  await member.getByRole('button', { name: 'Escribir mi reseña' }).click();
+  await member.getByLabel('Reseña (opcional)').fill('Muy bueno');
+  await member.getByRole('button', { name: 'Guardar' }).click();
+  await expect(member.getByText('Muy bueno').first()).toBeVisible();
   await admin.reload();
+  await admin.getByRole('link', { name: 'Escribir mi reseña' }).click();
   await admin.locator('label[for="hs10"]').click();
-  await admin.getByRole('button', { name: 'Escribir mi reseña' }).click();
+  await admin.getByRole('button', { name: 'Guardar' }).click();
   await expect(admin.getByText('2 de 2 reseñas')).toBeVisible();
 });
 
@@ -351,4 +354,54 @@ test('install: iPhone Safari shows the Add to Home Screen steps', async ({ brows
   await expect(ines.getByText('Tené Litterato a un toque')).toBeVisible();
   await ines.getByRole('button', { name: 'Cerrar' }).click();
   await expect(ines.locator('[data-install-banner]')).toBeHidden();
+});
+
+test('club review uses the same sheet: finish date in Spanish order, heart, and no back-button trap', async ({ browser }) => {
+  const admin = await signIn(browser, 'Gala');
+  await admin.getByRole('link', { name: /Club/ }).click();
+  await admin.getByPlaceholder('Nombre del club').fill(`Viernes ${run}`);
+  await admin.getByRole('button', { name: 'Crear club' }).click();
+  await admin.getByPlaceholder('Buscá el próximo libro').fill('cien');
+  await admin.keyboard.press('Enter');
+  await admin.getByRole('button', { name: 'Elegir' }).click();
+  const clubUrl = admin.url();
+  await admin.getByRole('link', { name: 'Escribir mi reseña' }).click();
+  await expect(admin.locator('input[type=date]')).toHaveCount(0);
+  await admin.locator('select[name=dia]').selectOption('5');
+  await admin.locator('select[name=mes]').selectOption('1');
+  await admin.locator('select[name=anio]').selectOption('2025');
+  await admin.locator('label[for="hs9"]').click();
+  await admin.getByText('Favorito').click();
+  await admin.getByRole('button', { name: 'Guardar' }).click();
+  await expect(admin.getByText('1 de 1 reseñas')).toBeVisible();
+  await expect(admin.getByText('Terminado el 5 ene 2025')).toBeVisible();
+  expect(admin.url()).toBe(clubUrl);
+  await admin.getByRole('link', { name: 'Editar mi reseña' }).click();
+  await expect(admin.locator('select[name=mes]')).toHaveValue('1');
+  await admin.getByRole('button', { name: 'Guardar' }).click();
+  await admin.goBack(); // lands on the previous page, not on the sheet
+  await expect(admin.getByRole('heading', { name: 'Reseña de' })).toHaveCount(0);
+  await expect(admin.locator('.sheet')).toHaveCount(0);
+  expect(admin.url()).not.toContain('resenar');
+});
+
+test('back button is not trapped by the review sheet on the book page', async ({ browser }) => {
+  const ines = await signIn(browser, 'Lola');
+  await openBook(ines, 'rayuela', 'Rayuela');
+  const bookUrl = ines.url();
+  await ines.getByRole('button', { name: 'Leído' }).click();
+  await ines.locator('label[for="hs8"]').click();
+  await ines.getByRole('button', { name: 'Guardar' }).click();
+  await ines.getByRole('link', { name: 'Editar reseña' }).click();
+  await expect(ines.locator('.sheet')).toBeVisible();
+  await ines.getByRole('button', { name: 'Guardar' }).click();
+  await expect(ines.locator('.sheet')).toHaveCount(0);
+  await ines.getByRole('link', { name: 'Editar reseña' }).click();
+  await ines.getByRole('link', { name: 'Cerrar' }).click();
+  await expect(ines.locator('.sheet')).toHaveCount(0);
+  await ines.getByRole('button', { name: 'Quitar de mi estantería' }).click();
+  expect(ines.url()).toBe(bookUrl);
+  await ines.goBack();
+  await expect(ines.getByPlaceholder(/Buscá un libro/)).toBeVisible();
+  expect(ines.url()).toContain('/buscar');
 });
