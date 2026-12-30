@@ -94,3 +94,14 @@ def test_search_title_drops_series_and_subtitle():
     assert search_title("Dune (Dune, #1)") == "Dune"
     assert search_title("Rayuela: edición crítica") == "Rayuela"
     assert search_title("(Sin título)") == "(Sin título)"
+
+
+@pytest.mark.parametrize(
+    "cell,expected",
+    [("4.0", 8), ("3.5", 7), ("4.5", 9), ("5", 10), ("5.0", 10), ("1", 2), ("0", None),
+     ("0.0", None), ("", None), ("abc", None), ("6", None), ("-2", None)],
+)  # fmt: skip
+def test_my_rating_accepts_goodreads_decimals(cell, expected):
+    header = "Title,Author,My Rating,Exclusive Shelf\n"
+    rows = parse_export(f"{header}Dune,Frank Herbert,{cell},read\n".encode())
+    assert rows[0].half_stars == expected

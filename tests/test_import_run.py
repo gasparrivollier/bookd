@@ -161,3 +161,33 @@ def test_bad_row_does_not_stop_the_import(db, reader, catalog):
     assert job.status == "done" and job.processed == 2 and job.skipped >= 1
     assert db.query(Book).filter_by(open_library_id="GR2").count() == 1
     assert db.query(ImportJob).count() == 1
+
+
+def test_reimport_fills_missing_rating_and_review_on_untouched_imported_entries(
+    db, reader, catalog
+):
+    catalog.books = [DUNE]
+    go(db, reader, catalog, [gr("1", "Dune", stars=None, review=None)])
+    entry = db.query(ShelfEntry).one()
+    assert (entry.half_stars, entry.review) == (None, None)
+    job = go(db, reader, catalog, [gr("1", "Dune", stars=9, review="Genial")])
+    db.refresh(entry)
+    assert (entry.half_stars, entry.review) == (9, "Genial")
+    assert db.query(ShelfEntry).count() == 1 and job.existing == 1
+
+
+def test_reimport_never_overwrites_what_the_reader_set(db, reader, catalog):
+    catalog.books = [DUNE]
+    go(db, reader, catalog, [gr("1", "Dune", stars=None, review=None)])
+    entry = db.query(ShelfEntry).one()
+    entry.half_stars, entry.review = 3, "Mi opinión"
+    go(db, reader, catalog, [gr("1", "Dune", stars=9, review="Genial")])
+    db.refresh(entry)
+    assert (entry.half_stars, entry.review) == (3, "Mi opinión")
+
+
+def test_reimport_does_not_touch_entries_the_reader_added_themselves(db, reader, catalog):
+    catalog.books = [DUNE]
+    mine = set_state(db, reader, save_book(db, DUNE), "read")
+    go(db, reader, catalog, [gr("1", "Dune", stars=9, review="Genial")])
+    assert (mine.half_stars, mine.review) == (None, None)
