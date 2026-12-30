@@ -194,3 +194,6 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .inbox-item .search { margin: 12px 0; }
 .inbox-item .row { align-items: center; }
 .inbox-item .card-links form { margin: 0; }
+
+.legal { text-align: center; font-size: .8rem; margin-top: 2rem; }
+.legal a { color: var(--muted); }

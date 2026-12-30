@@ -67,3 +67,14 @@ def test_test_login_not_available_outside_test(monkeypatch):
         assert response.status_code == 404
     finally:
         get_settings.cache_clear()
+
+
+def test_privacy_policy_is_public_and_says_what_we_keep(client):
+    response = client.get("/privacidad", follow_redirects=False)
+    assert response.status_code == 200
+    for needle in ("Litterato", "correo", "yvoty.support@gmail.com", "No vendemos"):
+        assert needle in response.text
+
+
+def test_login_page_links_to_the_policy(client):
+    assert 'href="/privacidad"' in client.get("/ingresar").text
