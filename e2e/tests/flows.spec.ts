@@ -250,13 +250,14 @@ test('browse profiles through Siguiendo and Seguidores', async ({ browser }) => 
   await gus.getByRole('link', { name: /Perfil/ }).click();
   await gus.getByRole('link', { name: /siguiendo/ }).click();
   await expect(gus.getByRole('heading', { name: 'Siguiendo' })).toBeVisible();
-  await gus.getByRole('link', { name: 'Fran', exact: true }).click();
+  await gus.getByRole('link', { name: /^Fran/ }).click();
   await expect(gus.getByRole('heading', { name: 'Fran', exact: true })).toBeVisible();
   await gus.getByRole('link', { name: /seguidores/ }).click();
   await expect(gus.getByRole('heading', { name: 'Seguidores' })).toBeVisible();
-  await expect(gus.getByRole('link', { name: 'Gus', exact: true })).toBeVisible();
+  await expect(gus.getByRole('link', { name: /^Gus/ })).toBeVisible();
   await gus.getByRole('link', { name: 'Volver' }).click();
   await expect(gus.getByRole('heading', { name: 'Fran', exact: true })).toBeVisible();
+});
 
 test('usernames: pick one, get found by @user, and an invalid one is refused', async ({ browser }) => {
   const mia = await signIn(browser, 'Mia');

@@ -96,3 +96,20 @@ def test_profile_stats_link_to_both_lists_and_count_followers(client, db, ana, p
     assert re.search(r"<b>1</b><span>siguiendo</span>", html)
     other = client.get(f"/u/{leo.handle}").text
     assert f'href="/u/{leo.handle}/seguidores"' in other
+
+
+def test_old_username_redirects_to_the_new_one_on_the_lists(client, db, ana):
+    from bookd.usernames import change_username
+
+    old = ana.handle
+    change_username(db, ana, "ana_lee")
+    db.commit()
+    for page in ("siguiendo", "seguidores"):
+        response = client.get(f"/u/{old}/{page}", follow_redirects=False)
+        assert response.status_code == 301
+        assert response.headers["location"] == f"/u/ana_lee/{page}"
+
+
+def test_rows_show_the_username(client, db, ana, people):
+    follow(db, ana, people[0])
+    assert f"@{people[0].handle}" in client.get(f"/u/{ana.handle}/siguiendo").text

@@ -114,7 +114,10 @@ def profile(
 
 
 def _follow_list(request: Request, db: Session, viewer: User, handle: str, *, followers: bool):
-    owner = _by_handle(db, handle)
+    owner, old_address = _by_handle(db, handle)
+    if old_address:
+        suffix = "seguidores" if followers else "siguiendo"
+        return RedirectResponse(f"/u/{owner.handle}/{suffix}", status_code=301)
     is_me = viewer.id == owner.id
     if followers:
         people = followers_list(db, owner)
