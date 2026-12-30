@@ -236,3 +236,25 @@ test('back button, heart next to the stars, and general rating with the number o
   await eva.getByRole('link', { name: 'Volver' }).click();
   await expect(eva.getByRole('link', { name: 'Leídos' })).toBeVisible();
 });
+
+test('browse profiles through Siguiendo and Seguidores', async ({ browser }) => {
+  await signIn(browser, 'Fran');
+  const gus = await signIn(browser, 'Gus');
+  await gus.getByRole('link', { name: /Buscar/ }).click();
+  await gus.getByPlaceholder(/Buscá un libro/).fill(`fran ${run}`);
+  await gus.keyboard.press('Enter');
+  await gus.getByRole('link', { name: 'Fran', exact: true }).click();
+  await gus.getByRole('button', { name: 'Seguir', exact: true }).click();
+  await expect(gus.getByRole('button', { name: 'Dejar de seguir' })).toBeVisible();
+  // Gus: my profile -> Siguiendo -> Fran's profile -> Seguidores shows Gus.
+  await gus.getByRole('link', { name: /Perfil/ }).click();
+  await gus.getByRole('link', { name: /siguiendo/ }).click();
+  await expect(gus.getByRole('heading', { name: 'Siguiendo' })).toBeVisible();
+  await gus.getByRole('link', { name: 'Fran', exact: true }).click();
+  await expect(gus.getByRole('heading', { name: 'Fran', exact: true })).toBeVisible();
+  await gus.getByRole('link', { name: /seguidores/ }).click();
+  await expect(gus.getByRole('heading', { name: 'Seguidores' })).toBeVisible();
+  await expect(gus.getByRole('link', { name: 'Gus', exact: true })).toBeVisible();
+  await gus.getByRole('link', { name: 'Volver' }).click();
+  await expect(gus.getByRole('heading', { name: 'Fran', exact: true })).toBeVisible();
+});

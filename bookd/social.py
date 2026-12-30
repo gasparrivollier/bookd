@@ -38,6 +38,34 @@ def following_count(db: Session, user: User) -> int:
     return db.scalar(select(func.count()).select_from(Follow).where(Follow.follower_id == user.id))
 
 
+def followers_count(db: Session, user: User) -> int:
+    return db.scalar(select(func.count()).select_from(Follow).where(Follow.followee_id == user.id))
+
+
+def following_list(db: Session, user: User, limit: int = 500) -> list[User]:
+    """People `user` follows, newest follow first."""
+    stmt = (
+        select(User)
+        .join(Follow, Follow.followee_id == User.id)
+        .where(Follow.follower_id == user.id)
+        .order_by(Follow.created_at.desc(), Follow.id.desc())
+        .limit(limit)
+    )
+    return list(db.scalars(stmt))
+
+
+def followers_list(db: Session, user: User, limit: int = 500) -> list[User]:
+    """People who follow `user`, newest follow first."""
+    stmt = (
+        select(User)
+        .join(Follow, Follow.follower_id == User.id)
+        .where(Follow.followee_id == user.id)
+        .order_by(Follow.created_at.desc(), Follow.id.desc())
+        .limit(limit)
+    )
+    return list(db.scalars(stmt))
+
+
 def search_people(db: Session, query: str, limit: int = 20) -> list[User]:
     needle = fold(query)
     if not needle:
