@@ -34,7 +34,7 @@ test('finish, rate 4.5 and review; a follower sees it in Inicio', async ({ brows
   await leo.getByRole('link', { name: /Buscar/ }).click();
   await leo.getByPlaceholder(/Buscá un libro/).fill(`ana ${run}`);
   await leo.keyboard.press('Enter');
-  await leo.getByRole('link', { name: new RegExp(`Ana ${run}`, 'i') }).click();
+  await leo.getByRole('link', { name: 'Ana', exact: true }).click();
   await leo.getByRole('button', { name: 'Seguir', exact: true }).click();
   await expect(leo.getByRole('button', { name: 'Dejar de seguir' })).toBeVisible();
   // Ana finishes a book.
@@ -57,7 +57,7 @@ test('follow and unfollow from search', async ({ browser }) => {
   await ceci.getByRole('link', { name: /Buscar/ }).click();
   await ceci.getByPlaceholder(/Buscá un libro/).fill(`bea ${run}`);
   await ceci.keyboard.press('Enter');
-  await ceci.getByRole('link', { name: new RegExp(`Bea ${run}`, 'i') }).click();
+  await ceci.getByRole('link', { name: 'Bea', exact: true }).click();
   await ceci.getByRole('button', { name: 'Seguir', exact: true }).click();
   await expect(ceci.getByRole('button', { name: 'Dejar de seguir' })).toBeVisible();
   await ceci.getByRole('button', { name: 'Dejar de seguir' }).click();
