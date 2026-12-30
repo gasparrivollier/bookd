@@ -1,11 +1,25 @@
 from fastapi import FastAPI
+from starlette.middleware.sessions import SessionMiddleware
+
+from bookd.config import get_settings
+from bookd.routes import auth, pages
 
 
 def create_app() -> FastAPI:
+    settings = get_settings()
     app = FastAPI(title="Bookd")
+    app.add_middleware(
+        SessionMiddleware,
+        secret_key=settings.session_secret,
+        same_site="lax",
+        https_only=settings.app_env == "production",
+        max_age=60 * 60 * 24 * 30,
+    )
 
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    app.include_router(auth.router)
+    app.include_router(pages.router)
     return app
