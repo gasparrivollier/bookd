@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}{{ owner.display_name }} · Litterato{% endblock %}
+{% block title %}{{ owner.first_name }} · Litterato{% endblock %}
 {% block content %}
 <section class="profile-head">
-  <div class="av" aria-hidden="true">{{ owner.display_name[:1] | upper }}</div>
-  <h1>{{ owner.display_name }}</h1>
+  <div class="av" aria-hidden="true">{{ owner.first_name[:1] | upper }}</div>
+  <h1>{{ owner.first_name }}</h1>
   <div class="stats">
     <div><b>{{ read_count }}</b><span>leídos</span></div>
     <div><b>{{ reading_count }}</b><span>leyendo</span></div>
@@ -20,9 +20,10 @@
 {% if entries %}
 <div class="grid">
   {% for e in entries %}
-  <a href="/libro/{{ e.book.open_library_id }}">
+  <a class="tile" href="/libro/{{ e.book.open_library_id }}">
     {% if e.book.cover_url %}<img class="cover" src="{{ e.book.cover_url }}" alt="{{ e.book.title }}" loading="lazy">
     {% else %}<div class="cover placeholder">{{ e.book.title }}</div>{% endif %}
+    {% if estado == "read" and e.half_stars %}<span class="rate" title="{{ e.half_stars | stars }}">{{ e.half_stars | stars }}</span>{% endif %}
   </a>
   {% endfor %}
 </div>

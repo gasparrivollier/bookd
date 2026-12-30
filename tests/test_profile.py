@@ -2,7 +2,7 @@ import pytest
 
 from bookd.auth import upsert_google_user
 from bookd.catalog import BookHit, save_book
-from bookd.shelf import set_state
+from bookd.shelf import set_review, set_state
 from bookd.social import follow, is_following
 
 
@@ -83,8 +83,30 @@ def test_follow_self_is_400(client, ana):
 def test_search_page_finds_people(client, db, ana):
     upsert_google_user(db, "s2", "j@example.com", "José Álvarez")
     html = client.get("/buscar", params={"q": "jose"}).text
-    assert "José Álvarez" in html and 'href="/u/jose-alvarez"' in html
+    assert ">José</a>" in html and "Álvarez" not in html and 'href="/u/jose-alvarez"' in html
 
 
 def test_profile_requires_sign_in(client):
     assert client.get("/perfil", follow_redirects=False).status_code == 303
+
+
+def _rated_shelf(db, ana):
+    rated = save_book(db, BookHit("OL10W", "Con nota", None, None, None))
+    unrated = save_book(db, BookHit("OL11W", "Sin nota", None, None, None))
+    reading = save_book(db, BookHit("OL12W", "En curso", None, None, None))
+    set_state(db, ana, rated, "read")
+    set_review(db, ana, rated, 9, None)
+    set_state(db, ana, unrated, "read")
+    set_state(db, ana, reading, "reading")
+
+
+def test_read_tab_shows_rating_bar_under_rated_covers_only(client, db, ana):
+    _rated_shelf(db, ana)
+    html = client.get("/perfil", params={"estado": "read"}).text
+    assert html.count('class="rate"') == 1 and "★★★★½" in html
+
+
+def test_other_tabs_have_no_rating_bar(client, db, ana):
+    _rated_shelf(db, ana)
+    assert 'class="rate"' not in client.get("/perfil", params={"estado": "reading"}).text
+    assert 'class="rate"' not in client.get("/perfil", params={"estado": "want"}).text

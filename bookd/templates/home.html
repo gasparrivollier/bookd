@@ -11,7 +11,7 @@
   </a>
   <div class="grow">
     <span>
-      <a class="name" href="/u/{{ item.user.handle }}">{{ item.user.display_name }}</a>
+      <a class="name" href="/u/{{ item.user.handle }}">{{ item.user.first_name }}</a>
       {% if item.kind == "finished" %}terminó{% else %}agregó{% endif %}
       <a class="title" href="/libro/{{ item.book.open_library_id }}">{{ item.book.title }}</a>
       {% if item.kind != "finished" %}a su estantería{% endif %}

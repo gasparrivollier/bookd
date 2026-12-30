@@ -15,7 +15,7 @@
 <h2>De quienes seguís</h2>
 {% for r in reviews %}
 <div class="card">
-  <a href="/u/{{ r.user.handle }}"><strong>{{ r.user.display_name }}</strong></a>
+  <a href="/u/{{ r.user.handle }}"><strong>{{ r.user.first_name }}</strong></a>
   <span class="stars">{{ r.half_stars | stars }}</span>
   {% if r.review %}<p class="rev">{{ r.review }}</p>{% endif %}
 </div>
