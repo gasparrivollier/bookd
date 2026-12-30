@@ -14,3 +14,8 @@ router = APIRouter()
 def home(request: Request, user: User = Depends(require_user), db: Session = Depends(get_db)):
     context = {"active": "home", "user": user, "items": feed(db, user)}
     return templates.TemplateResponse(request, "home.html", context)
+
+
+@router.get("/privacidad")
+def privacy(request: Request):
+    return templates.TemplateResponse(request, "privacy.html", {})
