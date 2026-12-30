@@ -47,6 +47,6 @@ def test_search_people_accent_insensitive(db):
 
 def test_search_people_matches_handle_and_ignores_wildcards(db):
     upsert_google_user(db, "s1", "j@example.com", "José Álvarez")
-    assert len(search_people(db, "jose-alv")) == 1
+    assert len(search_people(db, "@jose")) == 1
     assert search_people(db, "%") == []
     assert search_people(db, "   ") == []

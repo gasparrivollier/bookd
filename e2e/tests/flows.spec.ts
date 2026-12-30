@@ -257,4 +257,23 @@ test('browse profiles through Siguiendo and Seguidores', async ({ browser }) => 
   await expect(gus.getByRole('link', { name: 'Gus', exact: true })).toBeVisible();
   await gus.getByRole('link', { name: 'Volver' }).click();
   await expect(gus.getByRole('heading', { name: 'Fran', exact: true })).toBeVisible();
+
+test('usernames: pick one, get found by @user, and an invalid one is refused', async ({ browser }) => {
+  const mia = await signIn(browser, 'Mia');
+  const seeker = await signIn(browser, 'Seeker');
+  await mia.getByRole('link', { name: /Perfil/ }).click();
+  await mia.getByRole('link', { name: 'Cambiar' }).click();
+  await mia.getByLabel('Usuario').fill('x');
+  await mia.getByRole('button', { name: 'Guardar' }).click();
+  await expect(mia.getByRole('alert')).toContainText('3 a 20');
+  await mia.getByLabel('Usuario').fill(`@Mia_${run}`);
+  await mia.getByRole('button', { name: 'Guardar' }).click();
+  await expect(mia.getByText(`@mia_${run}`)).toBeVisible();
+
+  await seeker.getByRole('link', { name: /Buscar/ }).click();
+  await seeker.getByPlaceholder(/Buscá un libro/).fill(`@mia_${run}`);
+  await seeker.keyboard.press('Enter');
+  await expect(seeker.getByText(`@mia_${run}`)).toBeVisible();
+  await seeker.getByRole('link', { name: 'Mia', exact: true }).click();
+  await expect(seeker).toHaveURL(new RegExp(`/u/mia_${run}$`));
 });

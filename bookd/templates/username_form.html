@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Nombre de usuario · Litterato{% endblock %}
+{% block content %}
+<a class="back" href="/perfil">{{ icon("arrow-left") }} Perfil</a>
+<h1>Nombre de usuario</h1>
+<p class="muted">Es lo que te distingue de otras personas con tu mismo nombre. Otras personas te encuentran buscando <strong>@usuario</strong>.</p>
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+<form class="card" method="post" action="/perfil/usuario">
+  <label for="usuario">Usuario</label>
+  <input id="usuario" name="usuario" value="{{ value }}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="21" required>
+  <p class="muted">De 3 a 20 letras minúsculas, números o guion bajo. Si cambiás de usuario, los enlaces a tu perfil anterior siguen funcionando.</p>
+  <p><button class="primary">Guardar</button></p>
+</form>
+{% endblock %}

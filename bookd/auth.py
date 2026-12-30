@@ -1,5 +1,3 @@
-import re
-import unicodedata
 from functools import lru_cache
 
 from authlib.integrations.starlette_client import OAuth
@@ -11,6 +9,7 @@ from bookd.config import get_settings
 from bookd.db import get_db
 from bookd.models import User
 from bookd.text import fold
+from bookd.usernames import suggest
 
 
 @lru_cache
@@ -27,20 +26,6 @@ def get_oauth() -> OAuth:
     return oauth
 
 
-def _slug(text: str) -> str:
-    plain = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode()
-    return re.sub(r"[^a-z0-9]+", "-", plain.lower()).strip("-")
-
-
-def _free_handle(db: Session, base: str) -> str:
-    base = base or "lector"
-    candidate, n = base, 1
-    while db.scalar(select(User.id).where(User.handle == candidate)) is not None:
-        n += 1
-        candidate = f"{base}-{n}"
-    return candidate
-
-
 def upsert_google_user(db: Session, sub: str, email: str, name: str) -> User:
     user = db.scalar(select(User).where(User.google_sub == sub))
     if user is not None:
@@ -50,7 +35,7 @@ def upsert_google_user(db: Session, sub: str, email: str, name: str) -> User:
         google_sub=sub,
         email=email,
         display_name=display,
-        handle=_free_handle(db, _slug(display)),
+        handle=suggest(db, display),
     )
     user.search_name = fold(f"{display} {user.handle}")
     db.add(user)

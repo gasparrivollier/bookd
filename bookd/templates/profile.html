@@ -6,6 +6,7 @@
 <section class="profile-head">
   <div class="av" aria-hidden="true">{{ owner.first_name[:1] | upper }}</div>
   <h1>{{ owner.first_name }}</h1>
+  <div class="handle">@{{ owner.handle }}{% if is_me %} · <a href="/perfil/usuario">Cambiar</a>{% endif %}</div>
   <div class="stats">
     <div><b>{{ read_count }}</b><span>leídos</span></div>
     <div><b>{{ reading_count }}</b><span>leyendo</span></div>
