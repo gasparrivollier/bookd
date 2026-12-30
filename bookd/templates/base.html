@@ -1,25 +1,33 @@
+{% from "_icons.html" import icon %}
 <!doctype html>
 <html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Bookd{% endblock %}</title>
+  <script>
+    try {
+      var t = localStorage.getItem("theme");
+      if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
   <link rel="stylesheet" href="/static/style.css">
   <script src="/static/htmx.min.js" defer></script>
+  <script src="/static/theme.js" defer></script>
 </head>
 <body>
   <main>{% block content %}{% endblock %}</main>
   {% if active %}
   <nav class="tabbar" aria-label="Navegación principal">
-    {% for key, href, icon, label in [
-      ("home", "/", "⌂", "Inicio"),
-      ("search", "/buscar", "⌕", "Buscar"),
-      ("club", "/club", "❖", "Club"),
-      ("profile", "/perfil", "☺", "Perfil"),
+    {% for key, href, ico, label in [
+      ("home", "/", "house", "Inicio"),
+      ("search", "/buscar", "magnifying-glass", "Buscar"),
+      ("club", "/club", "users-three", "Club"),
+      ("profile", "/perfil", "user", "Perfil"),
     ] %}
     <a class="tab{% if active == key %} on{% endif %}" href="{{ href }}"{% if active == key %} aria-current="page"{% endif %}>
-      <span class="icon" aria-hidden="true">{{ icon }}</span>
-      {{ label }}
+      {{ icon(ico, fill=(active == key and ico != "magnifying-glass")) }}
+      <span>{{ label }}</span>
     </a>
     {% endfor %}
   </nav>
