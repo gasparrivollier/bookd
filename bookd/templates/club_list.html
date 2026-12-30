@@ -1,15 +1,20 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Club · Bookd{% endblock %}
 {% block content %}
 <h1>Club</h1>
 {% for club in clubs %}
 <div class="row"><a class="title" href="/club/{{ club.id }}">{{ club.name }}</a></div>
 {% else %}
-<p class="empty">Todavía no estás en ningún club. Pedile el link de invitación a quien lo administra, o creá el tuyo.</p>
+<div class="empty">
+  {{ icon("users-three") }}
+  <h2>Todavía no estás en un club</h2>
+  <p>Creá uno para leer un libro con tus amigos, o abrí el link de invitación que te pasaron.</p>
+</div>
 {% endfor %}
 <h2>Crear un club</h2>
 <form method="post" action="/club/nuevo" class="card">
-  <input type="text" name="nombre" maxlength="120" placeholder="Nombre del club" required>
+  <input type="text" name="nombre" maxlength="120" placeholder="Nombre del club" aria-label="Nombre del club" required>
   <p><button class="primary">Crear club</button></p>
 </form>
 {% endblock %}

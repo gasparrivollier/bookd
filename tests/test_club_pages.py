@@ -121,3 +121,26 @@ def test_history_lists_past_books(client, db, ana, catalog):
     )
     page = client.get(f"/club/{club.id}").text
     assert "Ya leídos" in page and "Rayuela" in page
+
+
+def test_club_review_form_uses_half_star_radios_and_keeps_saved_values(client, db, ana):
+    club = create_club(db, ana, "Jueves")
+    set_current_book(db, ana, club, save_book(db, RAYUELA))
+    page = client.get(f"/club/{club.id}").text
+    for n in range(1, 11):
+        assert f'name="half_stars" value="{n}"' in page
+    assert "<select" not in page
+    client.post(f"/club/{club.id}/resena", data={"half_stars": "7", "texto": "Mmm"})
+    page = client.get(f"/club/{club.id}").text
+    assert 'name="half_stars" value="7" checked' in page and "Mmm" in page
+
+
+def test_club_list_empty_state_offers_create_form(client, ana):
+    html = client.get("/club").text
+    assert "Todavía no estás en un club" in html and 'action="/club/nuevo"' in html
+
+
+def test_club_page_shows_current_book_header(client, db, ana):
+    club = create_club(db, ana, "Jueves")
+    set_current_book(db, ana, club, save_book(db, RAYUELA))
+    assert "Leyendo ahora" in client.get(f"/club/{club.id}").text
