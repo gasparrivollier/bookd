@@ -3,7 +3,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from bookd.config import get_settings
-from bookd.routes import auth, books, pages, profile, search
+from bookd.routes import auth, books, clubs, pages, profile, search
 from bookd.templating import BASE_DIR
 
 
@@ -28,4 +28,5 @@ def create_app() -> FastAPI:
     app.include_router(search.router)
     app.include_router(books.router)
     app.include_router(profile.router)
+    app.include_router(clubs.router)
     return app

@@ -3,11 +3,27 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from bookd.auth import get_oauth, upsert_google_user
+from bookd.clubs import join_club
 from bookd.config import get_settings
 from bookd.db import get_db
+from bookd.models import User
 from bookd.templating import templates
 
 router = APIRouter()
+
+
+def finish_login(request: Request, db: Session, user: User) -> RedirectResponse:
+    """Start the session; if the user came from a club invite link, join that club."""
+    request.session["user_id"] = user.id
+    token = request.session.pop("pending_join", None)
+    if token:
+        try:
+            club = join_club(db, user, token)
+            db.commit()
+            return RedirectResponse(f"/club/{club.id}", status_code=303)
+        except LookupError:
+            pass
+    return RedirectResponse("/", status_code=303)
 
 
 @router.get("/ingresar")
@@ -30,8 +46,7 @@ async def google_callback(request: Request, db: Session = Depends(get_db)):
     info = token.get("userinfo") or {}
     user = upsert_google_user(db, info["sub"], info["email"], info.get("name", ""))
     db.commit()
-    request.session["user_id"] = user.id
-    return RedirectResponse("/", status_code=303)
+    return finish_login(request, db, user)
 
 
 @router.post("/salir")
@@ -47,5 +62,4 @@ def test_login(request: Request, email: str, name: str = "", db: Session = Depen
         raise HTTPException(status_code=404)
     user = upsert_google_user(db, f"test-{email}", email, name)
     db.commit()
-    request.session["user_id"] = user.id
-    return RedirectResponse("/", status_code=303)
+    return finish_login(request, db, user)
