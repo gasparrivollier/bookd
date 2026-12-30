@@ -92,10 +92,12 @@ def hits(n, prefix="OL"):
     return [BookHit(f"{prefix}{i}", f"T{i}", None, None, None) for i in range(n)]
 
 
-def test_composite_skips_secondary_when_primary_has_enough():
+def test_composite_ignores_secondary_when_primary_has_enough():
     primary, secondary = Stub(hits(5)), Stub(hits(3, "GB"))
-    assert len(CompositeCatalog(primary, secondary).search("q")) == 5
-    assert secondary.calls == 0
+    # Google is asked in parallel to save time, but its answer is not used
+    assert [h.open_library_id for h in CompositeCatalog(primary, secondary).search("q")] == [
+        f"OL{i}" for i in range(5)
+    ]
 
 
 def test_composite_adds_secondary_when_primary_is_thin_without_duplicates():
@@ -121,3 +123,54 @@ def test_composite_get_routes_by_prefix_and_isbn_falls_back():
     assert composite.get("GBabc") == "GB" and ol.calls == 0
     assert composite.get("OL1W") == "OL" and gb.calls == 1
     assert CompositeCatalog(Stub(), Stub(hits(1, "GB"))).by_isbn("1").open_library_id == "GB0"
+
+
+def test_composite_asks_both_catalogs_at_once():
+    import threading
+
+    barrier = threading.Barrier(2, timeout=2)
+
+    class Waits(Stub):
+        def search(self, query):
+            barrier.wait()  # only passes if the other catalog is being asked at the same time
+            return super().search(query)
+
+    result = CompositeCatalog(
+        Waits(hits(1)), Waits([BookHit("GB0", "Otro", None, None, None)])
+    ).search("q")
+    assert len(result) == 2
+
+
+def test_cached_catalog_repeats_without_asking_again_and_never_caches_failures():
+    from bookd.catalog import CachedCatalog
+
+    inner = Stub(hits(2))
+    calls = []
+    real = inner.search
+    inner.search = lambda q: (calls.append(q), real(q))[1]
+    cached = CachedCatalog(inner)
+    assert cached.search("Rayuela") == cached.search("  rayuela ")
+    assert len(calls) == 1
+
+    down = CachedCatalog(Stub(down=True))
+    for _ in range(2):
+        with pytest.raises(CatalogUnavailable):
+            down.search("x")
+
+
+def test_composite_does_not_wait_for_secondary_when_primary_is_enough():
+    import threading
+    import time
+
+    release = threading.Event()
+
+    class Slow(Stub):
+        def search(self, query):
+            release.wait(5)
+            return super().search(query)
+
+    start = time.monotonic()
+    result = CompositeCatalog(Stub(hits(5)), Slow(hits(3, "GB"))).search("q")
+    elapsed = time.monotonic() - start
+    release.set()
+    assert len(result) == 5 and elapsed < 1

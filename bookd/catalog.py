@@ -1,3 +1,5 @@
+import time
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Protocol
@@ -152,19 +154,27 @@ class CompositeCatalog:
         self.secondary = secondary
 
     def search(self, query: str) -> list[BookHit]:
+        # Both catalogs are asked at once: waiting for Open Library to answer thin before
+        # even asking Google doubled the wait. Google's answer is only used when needed.
+        pool = ThreadPoolExecutor(max_workers=2)
         try:
-            hits = self.primary.search(query)
-            primary_down = False
-        except CatalogUnavailable:
-            hits, primary_down = [], True
-        if len(hits) >= THIN_RESULTS:
-            return hits
-        try:
-            extra = self.secondary.search(query)
-        except CatalogUnavailable:
-            if primary_down:
-                raise
-            return hits
+            primary_job = pool.submit(self.primary.search, query)
+            secondary_job = pool.submit(self.secondary.search, query)
+            try:
+                hits = primary_job.result()
+                primary_down = False
+            except CatalogUnavailable:
+                hits, primary_down = [], True
+            if len(hits) >= THIN_RESULTS:
+                return hits
+            try:
+                extra = secondary_job.result()
+            except CatalogUnavailable:
+                if primary_down:
+                    raise
+                return hits
+        finally:
+            pool.shutdown(wait=False)  # an answer we no longer need must not hold up the reply
         return hits + [e for e in extra if not any(_same_hit(e, h) for h in hits)]
 
     def get(self, open_library_id: str) -> BookHit | None:
@@ -179,9 +189,34 @@ class CompositeCatalog:
         return hit or self.secondary.by_isbn(isbn)
 
 
+class CachedCatalog:
+    """Remembers successful searches for a few minutes: repeats and typo retries are instant."""
+
+    def __init__(self, inner: Catalog, ttl: float = 600.0, max_size: int = 500):
+        self.inner, self.ttl, self.max_size = inner, ttl, max_size
+        self._searches: dict[str, tuple[float, list[BookHit]]] = {}
+
+    def search(self, query: str) -> list[BookHit]:
+        key = fold(query.strip())
+        cached = self._searches.get(key)
+        if cached and time.monotonic() - cached[0] < self.ttl:
+            return cached[1]
+        hits = self.inner.search(query)  # a CatalogUnavailable is never cached
+        if len(self._searches) >= self.max_size:
+            self._searches.pop(next(iter(self._searches)))
+        self._searches[key] = (time.monotonic(), hits)
+        return hits
+
+    def get(self, open_library_id: str) -> BookHit | None:
+        return self.inner.get(open_library_id)
+
+    def by_isbn(self, isbn: str) -> BookHit | None:
+        return self.inner.by_isbn(isbn)
+
+
 @lru_cache
 def _client() -> httpx.Client:
-    return httpx.Client(timeout=5.0, headers={"User-Agent": "Litterato/0.1"})
+    return httpx.Client(timeout=4.0, headers={"User-Agent": "Litterato/0.1"})
 
 
 def get_catalog() -> Catalog:
@@ -190,13 +225,20 @@ def get_catalog() -> Catalog:
         from bookd.testing_catalog import StaticCatalog
 
         return StaticCatalog()
+    return _live_catalog()
+
+
+@lru_cache
+def _live_catalog() -> Catalog:
+    """One instance for the whole process, so the search cache outlives a request."""
+    settings = get_settings()
     open_library = OpenLibraryCatalog(settings.open_library_base_url, _client())
     if not settings.google_books_api_key:
-        return open_library
+        return CachedCatalog(open_library)
     google = GoogleBooksCatalog(
         settings.google_books_base_url, settings.google_books_api_key, _client()
     )
-    return CompositeCatalog(open_library, google)
+    return CachedCatalog(CompositeCatalog(open_library, google))
 
 
 def save_book(db: Session, hit: BookHit) -> Book:
