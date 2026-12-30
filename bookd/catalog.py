@@ -31,17 +31,20 @@ class Catalog(Protocol):
 
     def get(self, open_library_id: str) -> BookHit | None: ...
 
+    def by_isbn(self, isbn: str) -> BookHit | None: ...
+
 
 class OpenLibraryCatalog:
     def __init__(self, base_url: str, client: httpx.Client):
         self.base_url = base_url.rstrip("/")
         self.client = client
 
-    def _query(self, q: str, limit: int) -> list[BookHit]:
+    def _query(self, q: str | None, limit: int, **extra: str) -> list[BookHit]:
+        params = {"limit": limit, "fields": FIELDS, **extra}
+        if q is not None:
+            params["q"] = q
         try:
-            response = self.client.get(
-                f"{self.base_url}/search.json", params={"q": q, "limit": limit, "fields": FIELDS}
-            )
+            response = self.client.get(f"{self.base_url}/search.json", params=params)
             response.raise_for_status()
             docs = response.json().get("docs", [])
         except (httpx.HTTPError, ValueError) as exc:
@@ -55,6 +58,10 @@ class OpenLibraryCatalog:
 
     def get(self, open_library_id: str) -> BookHit | None:
         hits = self._query(f"key:/works/{open_library_id}", limit=1)
+        return hits[0] if hits else None
+
+    def by_isbn(self, isbn: str) -> BookHit | None:
+        hits = self._query(None, limit=1, isbn=isbn)
         return hits[0] if hits else None
 
 
