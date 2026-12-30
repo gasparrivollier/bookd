@@ -24,14 +24,17 @@ def _profile_response(request: Request, db: Session, viewer: User, owner: User, 
         .options(selectinload(ShelfEntry.book))
     ).all()
     rated = db.execute(
-        select(ShelfEntry.book_id, func.avg(ShelfEntry.half_stars))
+        select(
+            ShelfEntry.book_id, func.avg(ShelfEntry.half_stars), func.count(ShelfEntry.half_stars)
+        )
         .where(
             ShelfEntry.book_id.in_([e.book_id for e in entries]),
             ShelfEntry.half_stars.is_not(None),
         )
         .group_by(ShelfEntry.book_id)
     ).all()
-    general = {book_id: float(avg) for book_id, avg in rated}
+    general = {book_id: float(avg) for book_id, avg, _ in rated}
+    general_n = {book_id: n for book_id, _, n in rated}
     view = build_view(list(entries), estado, request.query_params, general)
     counts = dict(
         db.execute(
@@ -63,6 +66,8 @@ def _profile_response(request: Request, db: Session, viewer: User, owner: User, 
         "estado": estado,
         "entries": view.entries,
         "view": view,
+        "general": general,
+        "general_n": general_n,
     }
     return templates.TemplateResponse(request, "profile.html", context)
 

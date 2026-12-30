@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Privacidad · Litterato{% endblock %}
+{% block back %}{% from "_back.html" import back %}{{ back("/") }}{% endblock %}
 {% block content %}
 <a class="back" href="/ingresar">← Litterato</a>
 <h1>Política de privacidad</h1>

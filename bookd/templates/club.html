@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% block title %}{{ club.name }} · Litterato{% endblock %}
+{% block back %}{% from "_back.html" import back %}{{ back("/club") }}{% endblock %}
 {% block content %}
 <h1>{{ club.name }}</h1>
 {% if current %}

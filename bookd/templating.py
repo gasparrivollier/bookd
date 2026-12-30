@@ -13,6 +13,13 @@ def stars(half_stars: int | None) -> str:
     return "★" * (half_stars // 2) + ("½" if half_stars % 2 else "")
 
 
+def avg_stars(value: float | None) -> str:
+    """4.25 -> '4.3' (half up, one decimal)."""
+    if value is None:
+        return ""
+    return f"{int(value * 10 + 0.5) / 10:.1f}"
+
+
 def ago(moment: datetime) -> str:
     """'hace 2 h', 'ayer', ... in Spanish."""
     seconds = (datetime.now(UTC) - moment).total_seconds()
@@ -38,4 +45,5 @@ def day(moment: datetime) -> str:
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.filters["stars"] = stars
 templates.env.filters["ago"] = ago
+templates.env.filters["avg_stars"] = avg_stars
 templates.env.filters["day"] = day

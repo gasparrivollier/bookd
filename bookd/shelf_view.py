@@ -42,6 +42,7 @@ class ShelfView:
     author: str = ""
     authors: list[str] = field(default_factory=list)
     q: str = ""
+    favorites_only: bool = False
     filtered: bool = False
 
 
@@ -94,8 +95,11 @@ def build_view(
     year_added = _year(params, "agregado", years_added)
     author = params.get("autor", "") if params.get("autor") in authors else ""
     q = fold(params.get("q", "")[:100])
+    favorites_only = params.get("favoritos") == "1"
 
     def keep(e: ShelfEntry) -> bool:
+        if favorites_only and not e.favorite:
+            return False
         if my_rating and not _passes_min(e.half_stars, my_rating):
             return False
         if general_rating and not _passes_min(general.get(e.book_id), general_rating):
@@ -141,5 +145,8 @@ def build_view(
         author=author,
         authors=authors,
         q=params.get("q", "")[:100].strip(),
-        filtered=bool(my_rating or general_rating or year_read or year_added or author or q),
+        favorites_only=favorites_only,
+        filtered=bool(
+            my_rating or general_rating or year_read or year_added or author or q or favorites_only
+        ),
     )

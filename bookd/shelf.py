@@ -1,6 +1,7 @@
+from dataclasses import dataclass
 from datetime import UTC, date, datetime, time
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from bookd.models import SHELF_STATES, Book, PastRead, ShelfEntry, User
@@ -72,6 +73,31 @@ def set_review(
         entry.club_id = club_id
     db.flush()
     db.expire(entry, ["past_reads"])
+    return entry
+
+
+@dataclass(frozen=True)
+class BookStats:
+    average: float | None  # in stars (0.5 steps averaged), None when nobody rated it
+    raters: int  # how many readers gave it a rating
+
+
+def book_stats(db: Session, book: Book) -> BookStats:
+    avg, raters = db.execute(
+        select(func.avg(ShelfEntry.half_stars), func.count(ShelfEntry.half_stars)).where(
+            ShelfEntry.book_id == book.id
+        )
+    ).one()
+    return BookStats(float(avg) / 2 if avg is not None else None, raters)
+
+
+def set_favorite(db: Session, user: User, book: Book, favorite: bool) -> ShelfEntry:
+    """Heart (or un-heart) a book that is on the user's shelf."""
+    entry = _get_entry(db, user, book)
+    if entry is None:
+        raise ValueError("only a book on your shelf can be a favorite")
+    entry.favorite = favorite
+    db.flush()
     return entry
 
 

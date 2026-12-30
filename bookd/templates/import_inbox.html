@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
 {% block title %}Por vincular · Litterato{% endblock %}
+{% block back %}{% from "_back.html" import back %}{{ back("/perfil") }}{% endblock %}
 {% block content %}
 <a class="back" href="/perfil">{{ icon("arrow-left") }} Perfil</a>
 <h1>Por vincular</h1>

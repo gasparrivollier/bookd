@@ -1,0 +1,5 @@
+{# Plain "back" button for the top-left corner of pages that are not a tab. #}
+{% from "_icons.html" import icon %}
+{% macro back(href) -%}
+<a class="back" href="{{ href }}" aria-label="Volver">{{ icon("arrow-left") }}</a>
+{%- endmacro %}

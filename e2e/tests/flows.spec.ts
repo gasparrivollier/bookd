@@ -201,3 +201,31 @@ test('sort and filter the Leídos shelf without reloading', async ({ browser }) 
   await ana.getByRole('searchbox', { name: /Buscar en la estantería/ }).fill('zzzz');
   await expect(ana.getByText('Ningún libro coincide')).toBeVisible();
 });
+
+test('back button, favorite heart and general rating with the number of users', async ({ browser }) => {
+  const eva = await signIn(browser, 'Eva');
+  await openBook(eva, 'rayuela', 'Rayuela');
+  // Not on the shelf yet: no heart.
+  await expect(eva.getByRole('button', { name: 'Favorito' })).toHaveCount(0);
+  await eva.getByRole('button', { name: 'Leído' }).click();
+  await eva.locator('label[for="hs10"]').click();
+  await eva.getByRole('button', { name: 'Guardar' }).click();
+  await expect(eva.locator('.general-rating')).toContainText(/★ \d\.\d \(\d+\)/);
+  await eva.getByRole('button', { name: 'Favorito' }).click();
+  await expect(eva.getByRole('button', { name: 'Favorito' })).toHaveAttribute('aria-pressed', 'true');
+  // A second, non-favorite book so the shelf has something to filter out.
+  await openBook(eva, 'pedro', 'Pedro Páramo');
+  await eva.getByRole('button', { name: 'Leído' }).click();
+  await eva.getByRole('link', { name: 'Cerrar' }).click();
+  // Heart shows on the profile cover and "Solo favoritos" filters.
+  await eva.getByRole('link', { name: /Perfil/ }).click();
+  await eva.getByRole('link', { name: 'Leídos' }).click();
+  await expect(eva.locator('.tile .fav-badge')).toHaveCount(1);
+  await eva.getByLabel('Solo favoritos').check();
+  await expect(eva).toHaveURL(/favoritos=1/);
+  await expect(eva.locator('.tile')).toHaveCount(1);
+  // Back button returns to the previous page.
+  await eva.locator('.tile').first().click();
+  await eva.getByRole('link', { name: 'Volver' }).click();
+  await expect(eva.getByRole('link', { name: 'Leídos' })).toBeVisible();
+});
