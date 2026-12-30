@@ -70,6 +70,8 @@ def test_stars_filter():
     assert stars(None) == ""
 
 
-def test_login_page_offers_google_and_tagline(client):
+def test_login_page_is_just_logo_name_and_google_button(client):
     html = client.get("/ingresar").text
     assert 'href="/auth/google"' in html and "Litterato" in html
+    body = html.split("<main>")[1].split("</main>")[0]
+    assert "<p" not in body and "Sin contraseñas" not in body and "Llevá la cuenta" not in body
