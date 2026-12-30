@@ -1,0 +1,12 @@
+{# Half-star picker. Optional `entry` preselects its half_stars. Posts `half_stars` 1..10 or "". #}
+{% set current = entry.half_stars if entry else None %}
+<div class="rating" role="radiogroup" aria-label="Tu puntuación">
+  {% for n in range(10, 0, -1) %}
+  <input type="radio" id="hs{{ n }}" name="half_stars" value="{{ n }}"{% if current == n %} checked{% endif %}>
+  <label for="hs{{ n }}" class="{{ 'l' if n % 2 else 'r' }}" title="{{ n | stars }}"><span class="sr">{{ n | stars }}</span></label>
+  {% endfor %}
+</div>
+<div class="rating-clear">
+  <input type="radio" id="hs0" name="half_stars" value=""{% if not current %} checked{% endif %}>
+  <label for="hs0">Sin puntuar</label>
+</div>

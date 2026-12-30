@@ -118,18 +118,20 @@ a.title, .title { color: var(--ink); font-weight: 600; font-size: 1.1rem; line-h
 .sheet .sec { margin: 16px 0 8px; }
 .sheet .full { width: 100%; margin-top: 18px; }
 
-/* Half-star rating: ten radios, five stars, each star split in two clickable halves */
-.rating { display: inline-flex; position: relative; font-size: 2.2rem; line-height: 1; color: var(--line); }
-.rating .star { position: relative; width: 1em; height: 1em; }
-.rating .star::before { content: "★"; position: absolute; inset: 0; }
-.rating input { position: absolute; top: 0; width: 50%; height: 100%; margin: 0; opacity: 0; cursor: pointer; z-index: 1; }
-.rating input.lo { left: 0; } .rating input.hi { left: 50%; }
-.rating .star .fill { position: absolute; inset: 0; overflow: hidden; width: 0; color: var(--star); }
-.rating .star .fill::before { content: "★"; }
-.rating .star:has(.lo:checked) .fill, .rating .star:has(.lo:checked) ~ .star .fill { width: 0; }
-.rating .star.on-full .fill { width: 100%; }
-.rating .star.on-half .fill { width: 50%; }
-.rating-clear { margin-left: 10px; vertical-align: middle; }
+/* Half-star rating: ten radios in reverse DOM order so `:checked ~ label` lights every lower value.
+   Each star is two half-width labels showing the left or right half of the glyph. */
+.rating { display: inline-flex; flex-direction: row-reverse; font-size: 2.3rem; line-height: 1; }
+.rating input, .rating-clear input { position: absolute; opacity: 0; pointer-events: none; }
+.rating label { position: relative; display: block; width: .5em; height: 1em; overflow: hidden; color: var(--line); cursor: pointer; }
+.rating label::before { content: "★"; position: absolute; top: 0; width: 1em; text-align: center; }
+.rating label.l::before { left: 0; }
+.rating label.r::before { left: -.5em; }
+.rating input:checked ~ label { color: var(--star); }
+.rating input:focus-visible + label { outline: 2px solid var(--accent); }
+.rating-clear { display: block; margin-top: 6px; font-size: .85rem; color: var(--muted); }
+.rating-clear label { cursor: pointer; }
+.rating-clear input:checked + label { color: var(--accent); font-weight: 600; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 
 /* Profile */
 .profile-head { text-align: center; }

@@ -62,6 +62,7 @@ def _followed_reviews(db: Session, user: User, book: Book | BookHit) -> list[She
 def book_page(
     request: Request,
     open_library_id: str,
+    resenar: str = "",
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
     catalog: Catalog = Depends(get_catalog),
@@ -72,10 +73,12 @@ def book_page(
         return templates.TemplateResponse(
             request, "book_unavailable.html", {"active": "search"}, status_code=503
         )
+    entry = _own_entry(db, user, book)
     context = {
         "active": "search",
         "book": book,
-        "entry": _own_entry(db, user, book),
+        "entry": entry,
+        "sheet_open": resenar == "1" and entry is not None and entry.state == "read",
         "reviews": _followed_reviews(db, user, book),
     }
     return templates.TemplateResponse(request, "book.html", context)
@@ -100,9 +103,14 @@ def change_state(
         raise HTTPException(status_code=400, detail="Estado inválido") from None
     db.commit()
     if request.headers.get("HX-Request"):
-        context = {"book": book, "entry": _own_entry(db, user, book)}
+        context = {
+            "book": book,
+            "entry": _own_entry(db, user, book),
+            "sheet_open": estado == "read",
+        }
         return templates.TemplateResponse(request, "_shelf_buttons.html", context)
-    return RedirectResponse(f"/libro/{open_library_id}", status_code=303)
+    suffix = "?resenar=1" if estado == "read" else ""
+    return RedirectResponse(f"/libro/{open_library_id}{suffix}", status_code=303)
 
 
 @router.post("/libro/{open_library_id}/resena")

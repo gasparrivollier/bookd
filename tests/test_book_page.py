@@ -2,7 +2,7 @@ import pytest
 
 from bookd.auth import upsert_google_user
 from bookd.catalog import BookHit, save_book
-from bookd.models import Follow, ShelfEntry
+from bookd.models import Book, Follow, ShelfEntry
 from bookd.shelf import set_review, set_state
 
 HIT = BookHit("OL1W", "Rayuela", "Julio Cortázar", None, 1963)
@@ -70,12 +70,58 @@ def test_invalid_state_is_400_and_none_removes(client, catalog, db, ana):
     assert db.query(ShelfEntry).count() == 0
 
 
-def test_rating_form_only_when_read(client, catalog, ana):
+def test_review_sheet_only_when_requested_and_read(client, catalog, ana):
     catalog.books = [HIT]
     client.post("/libro/OL1W/estado", data={"estado": "want"})
-    assert 'name="half_stars"' not in client.get("/libro/OL1W").text
+    assert 'name="half_stars"' not in client.get("/libro/OL1W?resenar=1").text
     client.post("/libro/OL1W/estado", data={"estado": "read"})
-    assert 'name="half_stars"' in client.get("/libro/OL1W").text
+    assert 'name="half_stars"' not in client.get("/libro/OL1W").text
+    html = client.get("/libro/OL1W?resenar=1").text
+    assert 'class="sheet"' in html and "<textarea" in html
+
+
+def test_sheet_has_ten_half_star_radios_and_a_clear_option(client, catalog, ana):
+    catalog.books = [HIT]
+    client.post("/libro/OL1W/estado", data={"estado": "read"})
+    html = client.get("/libro/OL1W?resenar=1").text
+    for n in range(1, 11):
+        assert f'name="half_stars" value="{n}"' in html
+    assert 'name="half_stars" value="" checked' in html
+
+
+def test_sheet_preselects_saved_rating_and_review(client, catalog, db, ana):
+    save_book(db, HIT)
+    book = db.query(Book).one()
+    set_state(db, ana, book, "read")
+    set_review(db, ana, book, 9, "Lo amé")
+    html = client.get("/libro/OL1W?resenar=1").text
+    assert 'name="half_stars" value="9" checked' in html and "Lo amé" in html
+
+
+def test_read_state_without_sheet_shows_saved_review_card(client, catalog, db, ana):
+    save_book(db, HIT)
+    book = db.query(Book).one()
+    set_state(db, ana, book, "read")
+    set_review(db, ana, book, 9, "Lo amé")
+    html = client.get("/libro/OL1W").text
+    assert "Lo amé" in html and "★★★★½" in html and 'class="sheet"' not in html
+    assert "/libro/OL1W?resenar=1" in html
+
+
+def test_choosing_read_opens_the_sheet_with_and_without_htmx(client, catalog, ana):
+    catalog.books = [HIT]
+    plain = client.post("/libro/OL1W/estado", data={"estado": "read"}, follow_redirects=False)
+    assert plain.headers["location"] == "/libro/OL1W?resenar=1"
+    other = client.post("/libro/OL1W/estado", data={"estado": "want"}, follow_redirects=False)
+    assert other.headers["location"] == "/libro/OL1W"
+    fragment = client.post(
+        "/libro/OL1W/estado", data={"estado": "read"}, headers={"HX-Request": "true"}
+    ).text
+    assert 'class="sheet"' in fragment and "<html" not in fragment
+    fragment = client.post(
+        "/libro/OL1W/estado", data={"estado": "want"}, headers={"HX-Request": "true"}
+    ).text
+    assert 'class="sheet"' not in fragment
 
 
 def test_review_post_saves_and_page_shows_it(client, catalog, db, ana):
