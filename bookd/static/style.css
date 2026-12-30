@@ -151,3 +151,18 @@ a.title, .title { color: var(--ink); font-weight: 600; font-size: 1.1rem; line-h
 .feed-cover { flex: none; width: 56px; }
 .feed-row .cover { width: 100%; }
 .feed-row .mini { align-self: center; }
+
+/* polish from screenshot review */
+a .cover.placeholder { color: var(--muted); text-decoration: none; }
+.card h2 { margin-top: 0; }
+.card a:not(.button) { text-decoration: none; }
+.feed-row .grow a, .row a { text-decoration: none; }
+#shelf > form:has(.quiet) { text-align: center; }
+.rating label { color: color-mix(in srgb, var(--muted) 40%, transparent); }
+.rating input:checked ~ label { color: var(--star); }
+.sec label { font: inherit; margin: 0; display: inline; }
+.card > .sec:first-child { margin-top: 0; }
+.hero .muted { font: .85rem "Inter", sans-serif; margin: 14px 0 0; }
+form:has(> button.quiet) { text-align: center; }
+.card .rating label, .sheet .rating label { margin: 0; font-size: inherit; font-weight: 400; display: block; }
+.card .rating-clear label { margin: 0; font-size: inherit; font-weight: 400; display: inline; }
