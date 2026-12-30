@@ -19,56 +19,66 @@
   {% endfor %}
 </nav>
 {% if view.controls and view.total > 1 %}
-<form class="shelf-filters" method="get" action="{{ request.url.path }}"
+<form class="shelf-bar" method="get" action="{{ request.url.path }}"
       hx-get="{{ request.url.path }}" hx-target="#shelf-results" hx-select="#shelf-results" hx-swap="outerHTML"
       hx-push-url="true" hx-trigger="change, input changed delay:300ms from:#shelf-q">
   <input type="hidden" name="estado" value="{{ estado }}">
-  <input id="shelf-q" type="search" name="q" value="{{ view.q }}" placeholder="Buscar título o autor" aria-label="Buscar en la estantería" maxlength="100">
-  <label>Ordenar
-    <select name="orden">
-      {% for key, label in view.sorts %}<option value="{{ key }}" {% if key == view.sort %}selected{% endif %}>{{ label }}</option>{% endfor %}
-    </select>
-  </label>
-  {% if view.my_ratings %}
-  <label>Mi puntaje
-    <select name="puntaje">
-      <option value="">Todos</option>
-      {% for key, label in view.my_ratings %}<option value="{{ key }}" {% if key == view.my_rating %}selected{% endif %}>{{ label }}</option>{% endfor %}
-    </select>
-  </label>
-  {% endif %}
-  <label>Rating general
-    <select name="general">
-      <option value="">Todos</option>
-      {% for key, label in view.general_ratings %}<option value="{{ key }}" {% if key == view.general_rating %}selected{% endif %}>{{ label }}</option>{% endfor %}
-    </select>
-  </label>
-  {% if view.years_read | length > 1 %}
-  <label>Año leído
-    <select name="anio">
-      <option value="">Todos</option>
-      {% for y in view.years_read %}<option value="{{ y }}" {% if y == view.year_read %}selected{% endif %}>{{ y }}</option>{% endfor %}
-    </select>
-  </label>
-  {% endif %}
-  {% if view.years_added | length > 1 %}
-  <label>Año agregado
-    <select name="agregado">
-      <option value="">Todos</option>
-      {% for y in view.years_added %}<option value="{{ y }}" {% if y == view.year_added %}selected{% endif %}>{{ y }}</option>{% endfor %}
-    </select>
-  </label>
-  {% endif %}
-  {% if view.authors | length > 1 %}
-  <label>Autor
-    <select name="autor">
-      <option value="">Todos</option>
-      {% for a in view.authors %}<option value="{{ a }}" {% if a == view.author %}selected{% endif %}>{{ a }}</option>{% endfor %}
-    </select>
-  </label>
-  {% endif %}
-  <label class="fav-filter"><input type="checkbox" name="favoritos" value="1" {% if view.favorites_only %}checked{% endif %}>{{ icon("heart", fill=True) }} Solo favoritos</label>
-  <noscript><button class="button">Aplicar</button></noscript>
+  <div class="bar">
+    <details class="menu">
+      <summary>Ordenar <b data-sort-label>{{ view.sort_label }}</b></summary>
+      <div class="pop">
+        {% for key, label in view.sorts %}
+        <label class="opt"><input type="radio" name="orden" value="{{ key }}" {% if key == view.sort %}checked{% endif %}> {{ label }}</label>
+        {% endfor %}
+      </div>
+    </details>
+    <details class="menu">
+      <summary>Filtrar{% if view.active_filters %} <span class="badge" data-filter-badge>{{ view.active_filters }}</span>{% else %} <span class="badge" data-filter-badge hidden>0</span>{% endif %}</summary>
+      <div class="pop filters">
+        <input id="shelf-q" type="search" name="q" value="{{ view.q }}" placeholder="Buscar título o autor" aria-label="Buscar en la estantería" maxlength="100">
+        {% if view.my_ratings %}
+        <label>Mi puntaje
+          <select name="puntaje">
+            <option value="">Todos</option>
+            {% for key, label in view.my_ratings %}<option value="{{ key }}" {% if key == view.my_rating %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        <label>Rating general
+          <select name="general">
+            <option value="">Todos</option>
+            {% for key, label in view.general_ratings %}<option value="{{ key }}" {% if key == view.general_rating %}selected{% endif %}>{{ label }}</option>{% endfor %}
+          </select>
+        </label>
+        {% if view.years_read | length > 1 %}
+        <label>Año leído
+          <select name="anio">
+            <option value="">Todos</option>
+            {% for y in view.years_read %}<option value="{{ y }}" {% if y == view.year_read %}selected{% endif %}>{{ y }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        {% if view.years_added | length > 1 %}
+        <label>Año agregado
+          <select name="agregado">
+            <option value="">Todos</option>
+            {% for y in view.years_added %}<option value="{{ y }}" {% if y == view.year_added %}selected{% endif %}>{{ y }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        {% if view.authors | length > 1 %}
+        <label>Autor
+          <select name="autor">
+            <option value="">Todos</option>
+            {% for a in view.authors %}<option value="{{ a }}" {% if a == view.author %}selected{% endif %}>{{ a }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        <label class="fav-filter"><input type="checkbox" name="favoritos" value="1" {% if view.favorites_only %}checked{% endif %}>{{ icon("heart", fill=True) }} Solo favoritos</label>
+        <noscript><button class="button">Aplicar</button></noscript>
+      </div>
+    </details>
+  </div>
 </form>
 {% endif %}
 <div id="shelf-results">
@@ -79,9 +89,11 @@
   <a class="tile" href="/libro/{{ e.book.open_library_id }}">
     {% if e.book.cover_url %}<img class="cover" src="{{ e.book.cover_url }}" alt="{{ e.book.title }}" loading="lazy">
     {% else %}<div class="cover placeholder">{{ e.book.title }}</div>{% endif %}
-    {% if view.sort == "general" and general.get(e.book_id) %}<span class="rate general" title="Rating general (usuarios)">★ {{ (general[e.book_id] / 2) | avg_stars }} ({{ general_n[e.book_id] }})</span>
-    {% elif estado == "read" and e.half_stars %}<span class="rate" title="{{ e.half_stars | stars }}">{{ e.half_stars | stars }}</span>{% endif %}
-    {% if e.favorite %}<span class="fav-badge" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}
+    {% set general_bar = view.sort == "general" and general.get(e.book_id) %}
+    {% set rate_bar = estado == "read" and not general_bar and (e.half_stars or e.favorite) %}
+    {% if general_bar %}<span class="rate general" title="Rating general (usuarios)">★ {{ (general[e.book_id] / 2) | avg_stars }} ({{ general_n[e.book_id] }})</span>
+    {% elif rate_bar %}<span class="rate" title="{{ e.half_stars | stars }}">{{ e.half_stars | stars }}{% if e.favorite %}<span class="fav-inline" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}</span>{% endif %}
+    {% if e.favorite and not rate_bar %}<span class="fav-badge" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}
   </a>
   {% endfor %}
 </div>

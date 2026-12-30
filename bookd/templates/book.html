@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}{{ book.title }} · Litterato{% endblock %}
 {% block back %}{% from "_back.html" import back %}{{ back("/buscar") }}{% endblock %}
 {% block content %}
@@ -18,7 +19,7 @@
 {% for r in reviews %}
 <div class="card">
   <a href="/u/{{ r.user.handle }}"><strong>{{ r.user.first_name }}</strong></a>
-  <span class="stars">{{ r.half_stars | stars }}</span>
+  <span class="stars">{{ r.half_stars | stars }}</span>{% if r.favorite %}<span class="fav-inline" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}
   {% if r.review %}<p class="rev">{{ r.review }}</p>{% endif %}
 </div>
 {% endfor %}

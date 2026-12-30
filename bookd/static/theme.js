@@ -32,3 +32,41 @@ document.addEventListener("click", function (e) {
     history.back();
   }
 });
+
+// Shelf bar: close a menu after picking an option or tapping outside; keep the labels in sync.
+(function () {
+  function sync(form) {
+    var checked = form.querySelector('input[name="orden"]:checked');
+    var label = form.querySelector("[data-sort-label]");
+    if (checked && label) label.textContent = checked.parentNode.textContent.trim();
+    var active = 0;
+    form.querySelectorAll(".filters select").forEach(function (s) { if (s.value) active++; });
+    var q = form.querySelector('input[name="q"]');
+    if (q && q.value.trim()) active++;
+    var fav = form.querySelector('input[name="favoritos"]');
+    if (fav && fav.checked) active++;
+    var badge = form.querySelector("[data-filter-badge]");
+    if (badge) { badge.textContent = active; badge.hidden = active === 0; }
+  }
+  document.addEventListener("change", function (e) {
+    var form = e.target.closest("form.shelf-bar");
+    if (!form) return;
+    sync(form);
+    if (e.target.name === "orden") e.target.closest("details").open = false;
+  });
+  document.addEventListener("input", function (e) {
+    var form = e.target.closest("form.shelf-bar");
+    if (form) sync(form);
+  });
+  document.addEventListener("click", function (e) {
+    document.querySelectorAll("form.shelf-bar details[open]").forEach(function (d) {
+      if (!d.contains(e.target)) d.open = false;
+    });
+  });
+  document.addEventListener("toggle", function (e) {
+    if (!e.target.open || !e.target.closest("form.shelf-bar")) return;
+    e.target.closest("form.shelf-bar").querySelectorAll("details[open]").forEach(function (d) {
+      if (d !== e.target) d.open = false;
+    });
+  }, true);
+})();
