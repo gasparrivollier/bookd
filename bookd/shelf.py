@@ -1,0 +1,65 @@
+from datetime import UTC, datetime
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from bookd.models import SHELF_STATES, Book, ShelfEntry, User
+
+MAX_REVIEW_CHARS = 5000
+
+
+def _get_entry(db: Session, user: User, book: Book) -> ShelfEntry | None:
+    return db.scalar(
+        select(ShelfEntry).where(ShelfEntry.user_id == user.id, ShelfEntry.book_id == book.id)
+    )
+
+
+def set_state(db: Session, user: User, book: Book, state: str) -> ShelfEntry:
+    """Create or update the user's shelf entry. Entering `want` or `read` stamps its date."""
+    if state not in SHELF_STATES:
+        raise ValueError(f"unknown state: {state}")
+    now = datetime.now(UTC)
+    entry = _get_entry(db, user, book)
+    if entry is None:
+        entry = ShelfEntry(user_id=user.id, book_id=book.id, state=state)
+        db.add(entry)
+    elif entry.state == state:
+        return entry
+    entry.state = state
+    if state == "want":
+        entry.want_at = now
+    elif state == "read":
+        entry.read_at = now
+    db.flush()
+    return entry
+
+
+def set_review(
+    db: Session,
+    user: User,
+    book: Book,
+    half_stars: int | None,
+    text: str | None,
+    club_id: int | None = None,
+) -> ShelfEntry:
+    entry = _get_entry(db, user, book)
+    if entry is None or entry.state != "read":
+        raise ValueError("only a book marked as read can be rated or reviewed")
+    if half_stars is not None and not 1 <= half_stars <= 10:
+        raise ValueError("half_stars must be between 1 and 10")
+    cleaned = (text or "").strip()
+    if len(cleaned) > MAX_REVIEW_CHARS:
+        raise ValueError("review is too long")
+    entry.half_stars = half_stars
+    entry.review = cleaned or None
+    if club_id is not None:
+        entry.club_id = club_id
+    db.flush()
+    return entry
+
+
+def remove_entry(db: Session, user: User, book: Book) -> None:
+    entry = _get_entry(db, user, book)
+    if entry is not None:
+        db.delete(entry)
+        db.flush()

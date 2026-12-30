@@ -75,3 +75,8 @@ textarea { min-height: 110px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin: 12px 0; }
 .empty { text-align: center; color: var(--muted); padding: 32px 0; }
 .notice { background: #fdeed9; border-radius: var(--radius); padding: 12px 14px; }
+
+.book-head { text-align: center; }
+.cover.big { width: 160px; margin: 8px auto 12px; }
+.card label { display: block; margin: 8px 0 4px; font-weight: 600; }
+button.quiet { border-color: transparent; background: none; color: var(--muted); }

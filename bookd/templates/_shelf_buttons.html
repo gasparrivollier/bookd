@@ -1,0 +1,25 @@
+{# Expects `book` and `entry` (the viewer's shelf entry or None) #}
+<div id="shelf">
+  <form class="shelf-buttons" method="post" action="/libro/{{ book.open_library_id }}/estado"
+        hx-post="/libro/{{ book.open_library_id }}/estado" hx-target="#shelf" hx-swap="outerHTML">
+    {% for value, label in [("want", "Quiero leer"), ("reading", "Leyendo"), ("read", "Leído")] %}
+    <button name="estado" value="{{ value }}" class="{% if entry and entry.state == value %}on{% endif %}"
+            {% if entry and entry.state == value %}aria-pressed="true"{% endif %}>{{ label }}</button>
+    {% endfor %}
+    {% if entry %}<button name="estado" value="none" class="quiet">Quitar</button>{% endif %}
+  </form>
+  {% if entry and entry.state == "read" %}
+  <form class="card" method="post" action="/libro/{{ book.open_library_id }}/resena">
+    <label for="half_stars">Tu puntuación <span class="stars">{{ entry.half_stars | stars }}</span></label>
+    <select id="half_stars" name="half_stars">
+      <option value="">Sin puntuar</option>
+      {% for n in range(1, 11) %}
+      <option value="{{ n }}" {% if entry.half_stars == n %}selected{% endif %}>{{ n | stars }}</option>
+      {% endfor %}
+    </select>
+    <label for="texto">Tu reseña</label>
+    <textarea id="texto" name="texto" maxlength="5000" placeholder="¿Qué te pareció?">{{ entry.review or "" }}</textarea>
+    <p><button class="primary">Guardar</button></p>
+  </form>
+  {% endif %}
+</div>
