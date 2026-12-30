@@ -1,8 +1,10 @@
 {% extends "base.html" %}
+{% from "_icons.html" import icon %}
 {% block title %}Bookd{% endblock %}
 {% block content %}
 <div class="empty">
+  {{ icon("warning-circle") }}
   <h1>{{ message }}</h1>
-  <p><a class="button" href="/">Volver al inicio</a></p>
+  <a class="button primary" href="/">Volver al inicio</a>
 </div>
 {% endblock %}

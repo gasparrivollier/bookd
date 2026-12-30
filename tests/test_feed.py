@@ -95,8 +95,25 @@ def test_home_renders_items(client, db):
     set_review(db, leo, b, 9, None)
     set_state(db, leo, book(db, 2), "want")
     html = client.get("/").text
-    assert "terminó" in html and "quiere leer" in html and "★★★★½" in html
-    assert 'href="/libro/OL1W"' in html
+    assert "terminó" in html and "a su estantería" in html and "agregó" in html
+    assert "★" not in html and 'class="av"' not in html
+    assert 'href="/libro/OL1W"' in html and 'href="/libro/OL2W"' in html
+    body = html.split("<main>")[1].split("</main>")[0]
+    assert "hace" not in body and "ayer" not in body
+
+
+def test_home_long_title_without_cover_still_renders(client, db):
+    client.get("/test/login", params={"email": "ana@example.com", "name": "Ana"})
+    from sqlalchemy import select
+
+    from bookd.models import User
+
+    me = db.scalar(select(User).where(User.email == "ana@example.com"))
+    leo = upsert_google_user(db, "s9", "leo9@example.com", "Leo")
+    follow(db, me, leo)
+    long_book = save_book(db, BookHit("OL99W", "Z" * 200, None, None, None))
+    set_state(db, leo, long_book, "want")
+    assert "Z" * 200 in client.get("/").text
 
 
 @pytest.mark.parametrize(

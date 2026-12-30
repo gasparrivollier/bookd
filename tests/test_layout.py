@@ -68,3 +68,8 @@ def test_stars_filter():
     assert stars(1) == "½"
     assert stars(10) == "★★★★★"
     assert stars(None) == ""
+
+
+def test_login_page_offers_google_and_tagline(client):
+    html = client.get("/ingresar").text
+    assert 'href="/auth/google"' in html and "Bookd" in html

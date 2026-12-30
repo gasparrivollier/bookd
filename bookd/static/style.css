@@ -146,3 +146,6 @@ a.title, .title { color: var(--ink); font-weight: 600; font-size: 1.1rem; line-h
 .club-book .cover { width: 72px; flex: none; }
 .av { width: 72px; height: 72px; border-radius: 50%; background: var(--accent); color: var(--accent-ink);
   display: grid; place-items: center; font: 600 1.8rem "Newsreader", Georgia, serif; margin: 6px auto 8px; }
+.feed-cover { flex: none; width: 56px; }
+.feed-row .cover { width: 100%; }
+.feed-row .mini { align-self: center; }

@@ -14,7 +14,7 @@ def test_signed_out_redirects_to_ingresar(client):
 def test_login_page_offers_google(client):
     response = client.get("/ingresar")
     assert response.status_code == 200
-    assert "Ingresar con Google" in response.text
+    assert "Continuar con Google" in response.text
 
 
 def test_test_login_signs_in(client):

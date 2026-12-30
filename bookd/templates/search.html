@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Buscar · Bookd{% endblock %}
 {% block content %}
-<form method="get" action="/buscar">
+{% from "_icons.html" import icon %}
+<form class="search" method="get" action="/buscar" role="search">
+  {{ icon("magnifying-glass") }}
   <input type="search" name="q" value="{{ q }}" placeholder="Buscá un libro o una persona" autofocus>
 </form>
 {% if catalog_down %}
