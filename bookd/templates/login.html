@@ -1,9 +1,8 @@
 {% extends "base.html" %}
-{% from "_icons.html" import icon %}
 {% block title %}Ingresar · Litterato{% endblock %}
 {% block content %}
 <section class="hero">
-  <div class="logo">{{ icon("book-open", fill=True) }}</div>
+  <img class="logo" src="/static/logo.svg" alt="" width="88" height="88">
   <h1>Litterato</h1>
   <a class="button primary" href="/auth/google">Continuar con Google</a>
 </section>
