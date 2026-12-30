@@ -7,7 +7,15 @@ from bookd.auth import require_user
 from bookd.db import get_db
 from bookd.models import ShelfEntry, User
 from bookd.shelf_view import build_view
-from bookd.social import follow, following_count, is_following, unfollow
+from bookd.social import (
+    follow,
+    followers_count,
+    followers_list,
+    following_count,
+    following_list,
+    is_following,
+    unfollow,
+)
 from bookd.templating import templates
 
 router = APIRouter()
@@ -62,6 +70,7 @@ def _profile_response(request: Request, db: Session, viewer: User, owner: User, 
         "is_me": is_me,
         "following": False if is_me else is_following(db, viewer, owner),
         "following_count": following_count(db, owner),
+        "followers_count": followers_count(db, owner),
         "tabs": TABS,
         "estado": estado,
         "entries": view.entries,
@@ -98,6 +107,57 @@ def profile(
     db: Session = Depends(get_db),
 ):
     return _profile_response(request, db, user, _by_handle(db, handle), estado)
+
+
+def _follow_list(request: Request, db: Session, viewer: User, handle: str, *, followers: bool):
+    owner = _by_handle(db, handle)
+    is_me = viewer.id == owner.id
+    if followers:
+        people = followers_list(db, owner)
+        heading = "Seguidores"
+        empty = (
+            "Todavía nadie te sigue."
+            if is_me
+            else f"{owner.first_name} todavía no tiene seguidores."
+        )
+    else:
+        people = following_list(db, owner)
+        heading = "Siguiendo"
+        empty = (
+            "Todavía no seguís a nadie."
+            if is_me
+            else f"{owner.first_name} todavía no sigue a nadie."
+        )
+    context = {
+        "active": "profile" if is_me else "search",
+        "owner": owner,
+        "is_me": is_me,
+        "people": people,
+        "heading": heading,
+        "empty": empty,
+        "back_to": "/perfil" if is_me else f"/u/{owner.handle}",
+    }
+    return templates.TemplateResponse(request, "follow_list.html", context)
+
+
+@router.get("/u/{handle}/siguiendo")
+def following_page(
+    request: Request,
+    handle: str,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    return _follow_list(request, db, user, handle, followers=False)
+
+
+@router.get("/u/{handle}/seguidores")
+def followers_page(
+    request: Request,
+    handle: str,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    return _follow_list(request, db, user, handle, followers=True)
 
 
 def _follow_change(request: Request, handle: str, user: User, db: Session, *, add: bool):
