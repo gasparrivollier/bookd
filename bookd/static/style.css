@@ -288,3 +288,11 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 #install-ios::backdrop { background: rgba(0, 0, 0, .5); }
 #install-ios h2 { margin: 0 0 8px; font-size: 1.2rem; text-transform: none; letter-spacing: 0; color: var(--ink); }
 #install-ios ol { padding-left: 20px; margin: 0 0 16px; line-height: 1.7; }
+
+/* Search in progress */
+.search .spinner { display: none; width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--accent, #2F6B4F); border-radius: 50%; animation: spin .7s linear infinite; }
+.searching .search .spinner { display: block; position: absolute; left: 14px; top: 50%; margin-top: -9px; }
+.searching .search .ic { visibility: hidden; }
+.searching .search ~ * { opacity: .45; transition: opacity .2s; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .search .spinner { animation-duration: 2s; } }
