@@ -199,3 +199,18 @@ def test_new_entries_get_an_added_date(db, ana):
     entry = add(db, ana, 9, "Nuevo", None, "want")
     db.refresh(entry)
     assert entry.added_at is not None
+
+
+def test_view_counts_active_filters_and_names_the_sort(library):
+    view = view_of(library, "read", {"puntaje": "4", "q": "pedro", "orden": "titulo"})
+    assert view.active_filters == 2 and view.sort_label == "Título A-Z"
+    assert view_of(library, "read", {}).active_filters == 0
+
+
+def test_shelf_controls_live_in_two_collapsed_menus(client, db, ana, library):
+    html = client.get("/perfil", params={"estado": "read", "puntaje": "5"}).text
+    assert html.count('<details class="menu"') == 2
+    assert '<details class="menu" open' not in html
+    assert "Ordenar" in html and "Fecha leída (reciente)" in html
+    assert "data-filter-badge>1<" in html  # one active filter
+    assert 'type="radio" name="orden"' in html

@@ -9,7 +9,7 @@ from bookd.auth import require_user
 from bookd.catalog import BookHit, Catalog, CatalogUnavailable, get_catalog, save_book
 from bookd.db import get_db
 from bookd.models import Book, Follow, ShelfEntry, User
-from bookd.shelf import book_stats, remove_entry, set_favorite, set_review, set_state
+from bookd.shelf import book_stats, remove_entry, set_review, set_state
 from bookd.templating import templates
 
 router = APIRouter()
@@ -136,26 +136,6 @@ def change_state(
     return RedirectResponse(f"/libro/{open_library_id}{suffix}", status_code=303)
 
 
-@router.post("/libro/{open_library_id}/favorito")
-def toggle_favorite(
-    request: Request,
-    open_library_id: str,
-    user: User = Depends(require_user),
-    db: Session = Depends(get_db),
-    catalog: Catalog = Depends(get_catalog),
-):
-    book = _book_for_write(db, catalog, open_library_id)
-    entry = _own_entry(db, user, book)
-    if entry is None:
-        raise HTTPException(status_code=400, detail="Primero poné el libro en tu estantería")
-    set_favorite(db, user, book, not entry.favorite)
-    db.commit()
-    if request.headers.get("HX-Request"):
-        context = {"book": book, "entry": entry, "sheet_open": False, **_sheet_context(entry)}
-        return templates.TemplateResponse(request, "_shelf_buttons.html", context)
-    return RedirectResponse(f"/libro/{open_library_id}", status_code=303)
-
-
 @router.post("/libro/{open_library_id}/resena")
 def save_review(
     open_library_id: str,
@@ -163,6 +143,7 @@ def save_review(
     texto: str = Form(""),
     relectura: str = Form(""),
     fecha: str = Form(""),
+    favorito: str = Form(""),
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
     catalog: Catalog = Depends(get_catalog),
@@ -171,7 +152,16 @@ def save_review(
     try:
         stars = int(half_stars) if half_stars.strip() else None
         finished_on = date.fromisoformat(fecha.strip()) if fecha.strip() else None
-        set_review(db, user, book, stars, texto, reread=relectura == "1", finished_on=finished_on)
+        set_review(
+            db,
+            user,
+            book,
+            stars,
+            texto,
+            reread=relectura == "1",
+            finished_on=finished_on,
+            favorite=favorito == "1",
+        )
     except ValueError:
         raise HTTPException(status_code=400, detail="Reseña inválida") from None
     db.commit()

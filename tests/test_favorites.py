@@ -6,7 +6,7 @@ from sqlalchemy import select
 from bookd.auth import upsert_google_user
 from bookd.catalog import BookHit, save_book
 from bookd.models import ShelfEntry, User
-from bookd.shelf import book_stats, set_favorite, set_review, set_state
+from bookd.shelf import book_stats, set_review, set_state
 
 HIT = BookHit("OL1W", "Rayuela", "Julio Cortázar", None, 1963)
 
@@ -23,15 +23,13 @@ def read(db, user, book, stars=None):
         set_review(db, user, book, stars, None)
 
 
-def test_book_stats_average_count_and_hearts(db, ana):
+def test_book_stats_average_and_count_only_rated_reads(db, ana):
     book = save_book(db, HIT)
     leo = upsert_google_user(db, "s2", "leo@example.com", "Leo")
     mia = upsert_google_user(db, "s3", "mia@example.com", "Mia")
     read(db, ana, book, 10)
     read(db, leo, book, 7)
     read(db, mia, book)  # read but not rated: does not count
-    set_favorite(db, ana, book, True)
-    set_favorite(db, mia, book, True)
     stats = book_stats(db, book)
     assert (stats.average, stats.raters) == (4.25, 2)
 
@@ -51,45 +49,54 @@ def test_book_page_shows_average_with_number_of_users_in_parentheses(client, db,
 
 def test_book_page_without_ratings_has_no_average(client, db, ana):
     save_book(db, HIT)
-    html = client.get("/libro/OL1W").text
-    assert "general-rating" not in html
+    assert "general-rating" not in client.get("/libro/OL1W").text
 
 
-def test_heart_requires_a_shelf_entry(client, db, ana):
-    save_book(db, HIT)
-    response = client.post("/libro/OL1W/favorito", follow_redirects=False)
-    assert response.status_code == 400
-
-
-def test_heart_toggles_and_hx_returns_the_fragment(client, db, ana):
-    book = save_book(db, HIT)
-    set_state(db, ana, book, "want")
-    on = client.post("/libro/OL1W/favorito", headers={"HX-Request": "true"})
-    assert on.status_code == 200 and 'aria-pressed="true"' in on.text and "<html" not in on.text
-    entry = db.scalar(select(ShelfEntry).where(ShelfEntry.user_id == ana.id))
+def entry_of(db, user):
+    entry = db.scalar(select(ShelfEntry).where(ShelfEntry.user_id == user.id))
     db.refresh(entry)
-    assert entry.favorite is True
-    client.post("/libro/OL1W/favorito", headers={"HX-Request": "true"})
-    db.refresh(entry)
-    assert entry.favorite is False
+    return entry
 
 
-def test_heart_without_htmx_redirects_back_to_the_book(client, db, ana):
+def test_heart_lives_in_the_review_sheet_next_to_the_stars(client, db, ana):
     set_state(db, ana, save_book(db, HIT), "read")
-    response = client.post("/libro/OL1W/favorito", follow_redirects=False)
-    assert response.status_code == 303 and response.headers["location"] == "/libro/OL1W"
+    html = client.get("/libro/OL1W", params={"resenar": "1"}).text
+    assert 'name="favorito"' in html
+    assert (
+        html.index('name="half_stars"') < html.index('name="favorito"') < html.index('name="texto"')
+    )
 
 
-def test_set_favorite_needs_an_entry(db, ana):
-    with pytest.raises(ValueError):
-        set_favorite(db, ana, save_book(db, HIT), True)
-
-
-def test_favorite_button_only_shows_when_the_book_is_on_the_shelf(client, db, ana):
-    book = save_book(db, HIT)
+def test_there_is_no_separate_favorite_button_or_route(client, db, ana):
+    set_state(db, ana, save_book(db, HIT), "read")
     assert "/favorito" not in client.get("/libro/OL1W").text
-    set_state(db, ana, book, "want")
-    assert "/libro/OL1W/favorito" in client.get("/libro/OL1W").text
+    assert client.post("/libro/OL1W/favorito").status_code in (404, 405)
+
+
+def test_saving_the_review_stores_the_heart(client, db, ana):
+    set_state(db, ana, save_book(db, HIT), "read")
+    client.post("/libro/OL1W/resena", data={"half_stars": "9", "favorito": "1"})
+    assert entry_of(db, ana).favorite is True
+    page = client.get("/libro/OL1W").text
+    assert 'class="fav-mark"' in page
+    client.post("/libro/OL1W/resena", data={"half_stars": "9"})  # heart unchecked
+    assert entry_of(db, ana).favorite is False
+    assert 'class="fav-mark"' not in client.get("/libro/OL1W").text
+
+
+def test_sheet_remembers_the_heart(client, db, ana):
+    set_state(db, ana, save_book(db, HIT), "read")
+    client.post("/libro/OL1W/resena", data={"favorito": "1"})
+    html = client.get("/libro/OL1W", params={"resenar": "1"}).text
+    assert re.search(r'name="favorito" value="1"\s*checked', html)
+
+
+def test_set_review_leaves_the_heart_alone_when_not_given(db, ana):
+    book = save_book(db, HIT)
+    set_state(db, ana, book, "read")
+    set_review(db, ana, book, 8, None, favorite=True)
+    set_review(db, ana, book, 6, None)
+    assert entry_of(db, ana).favorite is True
 
 
 def test_profile_tile_shows_heart_and_filter_keeps_only_favorites(client, db, ana):
@@ -97,7 +104,8 @@ def test_profile_tile_shows_heart_and_filter_keeps_only_favorites(client, db, an
     b = save_book(db, BookHit("OL2W", "Pedro Páramo", None, None, None))
     set_state(db, ana, a, "read")
     set_state(db, ana, b, "read")
-    set_favorite(db, ana, a, True)
+    db.query(ShelfEntry).filter_by(user_id=ana.id, book_id=a.id).one().favorite = True
+    db.flush()
     html = client.get("/perfil", params={"estado": "read"}).text
     assert len(re.findall(r'class="fav-badge"', html)) == 1
     only = client.get("/perfil", params={"estado": "read", "favoritos": "1"}).text

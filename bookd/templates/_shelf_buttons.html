@@ -11,11 +11,6 @@
     {% endfor %}
   </form>
   {% if entry %}
-  <form class="fav-row" method="post" action="/libro/{{ book.open_library_id }}/favorito" hx-post="/libro/{{ book.open_library_id }}/favorito" hx-target="#shelf" hx-swap="outerHTML">
-    <button class="fav{% if entry.favorite %} on{% endif %}" aria-pressed="{{ 'true' if entry.favorite else 'false' }}">
-      {{ icon("heart", fill=entry.favorite) }}<span>Favorito</span>
-    </button>
-  </form>
   <form method="post" action="/libro/{{ book.open_library_id }}/estado" hx-post="/libro/{{ book.open_library_id }}/estado" hx-target="#shelf" hx-swap="outerHTML">
     <button name="estado" value="none" class="quiet">Quitar de mi estantería</button>
   </form>
@@ -24,7 +19,7 @@
   <div class="card">
     <h2>{% if entry.read_count > 1 %}Leído {{ entry.read_count }} veces{% else %}Tu reseña{% endif %}</h2>
     {% if entry.read_at %}<div class="muted">Terminado el {{ entry.read_at | day }}</div>{% endif %}
-    {% if entry.half_stars %}<div class="stars">{{ entry.half_stars | stars }}</div>{% endif %}
+    {% if entry.half_stars or entry.favorite %}<div class="stars">{{ entry.half_stars | stars }}{% if entry.favorite %} <span class="fav-mark" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}</div>{% endif %}
     {% if entry.review %}<p class="rev">{{ entry.review }}</p>{% endif %}
     <p class="card-links">
       <a href="/libro/{{ book.open_library_id }}?resenar=1">{{ "Editar reseña" if (entry.half_stars or entry.review) else "Escribir reseña" }}</a>
@@ -51,6 +46,8 @@
     <div class="muted">Marcado como leído</div>
     <div class="sec">Tu puntuación</div>
     {% with entry=(None if reread_mode else entry) %}{% include "_rating.html" %}{% endwith %}
+    <label class="heart-toggle"><input type="checkbox" name="favorito" value="1"{% if entry.favorite %} checked{% endif %}>
+      <span class="hearts">{{ icon("heart") }}{{ icon("heart", fill=True) }}</span> Favorito</label>
     <div class="sec"><label for="fecha">Terminé el</label></div>
     <input type="date" id="fecha" name="fecha" value="{{ read_date }}" max="{{ today }}">
     {% if has_prior or reread_mode %}

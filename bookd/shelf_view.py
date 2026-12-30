@@ -44,6 +44,8 @@ class ShelfView:
     q: str = ""
     favorites_only: bool = False
     filtered: bool = False
+    active_filters: int = 0
+    sort_label: str = ""
 
 
 def _read_on(entry: ShelfEntry) -> datetime:
@@ -149,4 +151,9 @@ def build_view(
         filtered=bool(
             my_rating or general_rating or year_read or year_added or author or q or favorites_only
         ),
+        active_filters=sum(
+            bool(f)
+            for f in (my_rating, general_rating, year_read, year_added, author, q, favorites_only)
+        ),
+        sort_label=dict(sorts)[sort],
     )
