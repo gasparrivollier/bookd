@@ -17,3 +17,6 @@ class StaticCatalog:
 
     def get(self, open_library_id: str) -> BookHit | None:
         return next((b for b in BOOKS if b.open_library_id == open_library_id), None)
+
+    def by_isbn(self, isbn: str) -> BookHit | None:
+        return None

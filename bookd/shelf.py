@@ -26,6 +26,7 @@ def set_state(db: Session, user: User, book: Book, state: str) -> ShelfEntry:
     elif entry.state == state:
         return entry
     entry.state = state
+    entry.imported = False  # the reader just did something: that is news
     if state == "want":
         entry.want_at = now
     elif state == "read":

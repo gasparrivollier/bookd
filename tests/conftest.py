@@ -12,6 +12,7 @@ from bookd.catalog import BookHit, CatalogUnavailable, get_catalog
 from bookd.config import get_settings
 from bookd.db import get_db
 from bookd.main import create_app
+from bookd.routes.imports import get_launcher
 
 
 def _ensure_test_database(url: str) -> None:
@@ -54,9 +55,18 @@ class FakeCatalog:
 
     def __init__(self):
         self.books: list[BookHit] = []
+        self.isbns: dict[str, BookHit] = {}
         self.down = False
+        self.calls = 0
+
+    def by_isbn(self, isbn: str) -> BookHit | None:
+        self.calls += 1
+        if self.down:
+            raise CatalogUnavailable("down")
+        return self.isbns.get(isbn)
 
     def search(self, query: str) -> list[BookHit]:
+        self.calls += 1
         if self.down:
             raise CatalogUnavailable("down")
         return [b for b in self.books if query.lower() in b.title.lower()]
@@ -77,6 +87,7 @@ def app(db, catalog):
     application = create_app()
     application.dependency_overrides[get_db] = lambda: db
     application.dependency_overrides[get_catalog] = lambda: catalog
+    application.dependency_overrides[get_launcher] = lambda: lambda job_id: None
     return application
 
 

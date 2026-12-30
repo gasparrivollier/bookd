@@ -129,3 +129,39 @@ test('re-read: second read keeps the first one in the history', async ({ browser
   await expect(ana.getByText('Lecturas anteriores')).toBeVisible();
   await expect(ana.getByText('Primera lectura')).toBeVisible();
 });
+
+test('Goodreads import: loads in the background, stays out of the feed, inbox links the leftovers', async ({ browser }) => {
+  const impo = await signIn(browser, 'Impo');
+  const fan = await signIn(browser, 'Fan');
+  await fan.getByRole('link', { name: /Buscar/ }).click();
+  await fan.getByPlaceholder(/Buscá un libro/).fill(`impo ${run}`);
+  await fan.keyboard.press('Enter');
+  await fan.getByRole('link', { name: 'Impo', exact: true }).click();
+  await fan.getByRole('button', { name: 'Seguir', exact: true }).click();
+  await expect(fan.getByRole('button', { name: 'Dejar de seguir' })).toBeVisible();
+
+  await impo.getByRole('link', { name: /Perfil/ }).click();
+  await impo.getByRole('link', { name: /Importar desde Goodreads/ }).click();
+  await impo.locator('input[type=file]').setInputFiles('fixtures/goodreads.csv');
+  await impo.getByRole('button', { name: 'Importar' }).click();
+  await expect(impo.getByRole('heading', { name: 'Listo' })).toBeVisible({ timeout: 30_000 });
+  await expect(impo.getByText('1 libro para vincular')).toBeVisible();
+
+  // The imported read book shows on the shelf with its rating bar.
+  await impo.getByRole('link', { name: 'Ver mi estantería' }).click();
+  await expect(impo.getByText('★★★★★')).toBeVisible();
+
+  // Followers see nothing new.
+  await fan.getByRole('link', { name: /Inicio/ }).click();
+  await expect(fan.getByText(/Acá vas a ver lo que leen/)).toBeVisible();
+
+  // The inbox: link the unmatched book to a catalog book.
+  await impo.getByRole('link', { name: /por vincular/ }).click();
+  await expect(impo.getByText('Libro inexistente de prueba')).toBeVisible();
+  await impo.getByLabel('Buscar en el catálogo').fill('pedro');
+  await impo.keyboard.press('Enter');
+  await impo.getByRole('button', { name: 'Vincular' }).click();
+  await expect(impo.getByText('No tenés libros por vincular')).toBeVisible();
+  await impo.goto('/perfil?estado=want');
+  await expect(impo.getByRole('img', { name: 'Pedro Páramo' }).or(impo.getByText('Pedro Páramo'))).toBeVisible();
+});

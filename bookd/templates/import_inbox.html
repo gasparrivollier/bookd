@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Por vincular · Litterato{% endblock %}
+{% block content %}
+<a class="back" href="/perfil">{{ icon("arrow-left") }} Perfil</a>
+<h1>Por vincular</h1>
+{% if aviso == "duplicado" %}
+<p class="notice">Como ya lo tenías en tu estantería, dejamos ese y quitamos el importado.</p>
+{% endif %}
+{% if items %}
+<p class="muted">No los encontramos solos en el catálogo. Buscá cada uno y vinculalo, dejalo así o quitalo.</p>
+{% endif %}
+{% for e in items %}
+<div class="card inbox-item" id="item-{{ e.id }}">
+  <div class="title">{{ e.book.title }}</div>
+  <div class="muted">{{ e.book.author or "Autor desconocido" }}{% if e.book.year %} · {{ e.book.year }}{% endif %} · {{ {"read": "Leído", "reading": "Leyendo", "want": "Quiero leer"}[e.state] }}</div>
+  <form class="search" method="get" action="/importar/pendientes#item-{{ e.id }}" role="search">
+    {{ icon("magnifying-glass") }}
+    <input type="hidden" name="entry" value="{{ e.id }}">
+    <input type="search" name="q" value="{{ q if search_entry == e.id else (e.book.title ~ (' ' ~ e.book.author if e.book.author else '')) }}" aria-label="Buscar en el catálogo">
+  </form>
+  {% if search_entry == e.id %}
+    {% if catalog_down %}<p class="notice">No pudimos buscar libros ahora. Probá de nuevo en un rato.</p>
+    {% elif not hits %}<p class="muted">No encontramos resultados. Probá con otras palabras.</p>{% endif %}
+    {% for hit in hits %}
+    <form class="row" method="post" action="/importar/pendientes/{{ e.id }}/vincular">
+      {% if hit.cover_url %}<img class="cover" src="{{ hit.cover_url }}" alt="" loading="lazy">
+      {% else %}<div class="cover placeholder">{{ hit.title }}</div>{% endif %}
+      <div class="grow"><span class="title">{{ hit.title }}</span><div class="muted">{{ hit.author or "Autor desconocido" }}{% if hit.year %} · {{ hit.year }}{% endif %}</div></div>
+      <input type="hidden" name="ol_id" value="{{ hit.open_library_id }}">
+      <button class="primary">Vincular</button>
+    </form>
+    {% endfor %}
+  {% endif %}
+  <div class="card-links">
+    <form method="post" action="/importar/pendientes/{{ e.id }}/mantener"><button class="quiet">Dejar así</button></form>
+    <form method="post" action="/importar/pendientes/{{ e.id }}/quitar"><button class="quiet">Quitar</button></form>
+  </div>
+</div>
+{% else %}
+<div class="empty">{{ icon("check-circle", fill=True) }}<p>No tenés libros por vincular.</p></div>
+{% endfor %}
+{% endblock %}

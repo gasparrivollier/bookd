@@ -1,17 +1,33 @@
+import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy.orm import sessionmaker
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
 from bookd.config import get_settings
-from bookd.routes import auth, books, clubs, pages, profile, search
+from bookd.db import get_engine
+from bookd.importer import resume_unfinished
+from bookd.routes import auth, books, clubs, imports, pages, profile, search
 from bookd.templating import BASE_DIR, templates
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="Litterato")
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI):
+        if settings.app_env != "test":  # pick up imports a restart interrupted
+            try:
+                resume_unfinished(sessionmaker(bind=get_engine(), expire_on_commit=False))
+            except Exception:
+                logging.getLogger(__name__).exception("could not resume unfinished imports")
+        yield
+
+    app = FastAPI(title="Litterato", lifespan=lifespan)
     app.add_middleware(
         SessionMiddleware,
         secret_key=settings.session_secret,
@@ -46,5 +62,6 @@ def create_app() -> FastAPI:
     app.include_router(search.router)
     app.include_router(books.router)
     app.include_router(profile.router)
+    app.include_router(imports.router)
     app.include_router(clubs.router)
     return app

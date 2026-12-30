@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "_icons.html" import icon %}
+{% block title %}Importar desde Goodreads · Litterato{% endblock %}
+{% block content %}
+<a class="back" href="/perfil">{{ icon("arrow-left") }} Perfil</a>
+<h1>Importar desde Goodreads</h1>
+{% if active_job %}
+<p class="notice">Ya tenés una importación en curso. <a href="/importar/{{ active_job.id }}">Ver cómo va</a></p>
+{% endif %}
+{% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
+<ol class="steps">
+  <li>En Goodreads abrí <strong>Mis libros</strong> y elegí <strong>Importar y exportar</strong>.</li>
+  <li>Tocá <strong>Exportar biblioteca</strong> y descargá el archivo CSV cuando esté listo.</li>
+  <li>Subilo acá. Lo que importes <strong>no aparece en las novedades</strong> de nadie.</li>
+</ol>
+<form class="card" method="post" action="/importar" enctype="multipart/form-data">
+  <label for="archivo">Archivo CSV de Goodreads</label>
+  <input id="archivo" type="file" name="archivo" accept=".csv,text/csv" required>
+  <p><button class="primary">{{ icon("plus") }} Importar</button></p>
+</form>
+<p class="muted">Los libros que no encontremos en el catálogo quedan en una bandeja para que los vincules a mano.</p>
+{% endblock %}

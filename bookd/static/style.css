@@ -181,3 +181,16 @@ input[type=date] { width: 100%; min-height: 46px; padding: 10px 14px; border: 1p
   -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px);
   -webkit-mask-image: linear-gradient(to top, #000 60%, transparent); mask-image: linear-gradient(to top, #000 60%, transparent); }
 .tile:has(.rate) .cover.placeholder { padding-bottom: 26px; }
+
+/* Goodreads import */
+.back { display: inline-flex; align-items: center; gap: 4px; color: var(--muted); text-decoration: none; font-size: .9rem; }
+.back .ic { width: 18px; height: 18px; vertical-align: middle; }
+.steps { padding-left: 1.2em; line-height: 1.7; }
+.notice.error { background: color-mix(in srgb, #c0392b 16%, var(--card)); }
+a.notice { display: block; text-decoration: none; color: var(--ink); margin: 14px 0; }
+input[type=file] { display: block; width: 100%; padding: 10px; border: 1px dashed var(--line); border-radius: var(--radius); background: var(--card); color: var(--ink); font: inherit; }
+progress { width: 100%; height: 10px; accent-color: var(--accent); }
+.import-link { width: 100%; margin-top: 14px; }
+.inbox-item .search { margin: 12px 0; }
+.inbox-item .row { align-items: center; }
+.inbox-item .card-links form { margin: 0; }
