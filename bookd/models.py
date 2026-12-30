@@ -31,6 +31,7 @@ class User(Base):
     google_sub: Mapped[str] = mapped_column(String(64), unique=True)
     display_name: Mapped[str] = mapped_column(String(120))
     handle: Mapped[str] = mapped_column(String(60), unique=True)
+    search_name: Mapped[str] = mapped_column(String(200), default="", server_default="")
     created_at: Mapped[datetime] = _now()
 
 

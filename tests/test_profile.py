@@ -1,0 +1,71 @@
+import pytest
+
+from bookd.auth import upsert_google_user
+from bookd.catalog import BookHit, save_book
+from bookd.shelf import set_state
+from bookd.social import follow, is_following
+
+
+@pytest.fixture
+def ana(client, db):
+    client.get("/test/login", params={"email": "ana@example.com", "name": "Ana"})
+    from sqlalchemy import select
+
+    from bookd.models import User
+
+    return db.scalar(select(User).where(User.email == "ana@example.com"))
+
+
+def test_own_profile_shows_cover_grid_for_selected_tab(client, db, ana):
+    reading = save_book(db, BookHit("OL1W", "Rayuela", None, "http://c/1.jpg", None))
+    wanted = save_book(db, BookHit("OL2W", "Pedro Páramo", None, None, None))
+    set_state(db, ana, reading, "reading")
+    set_state(db, ana, wanted, "want")
+    default = client.get("/perfil").text
+    assert "Rayuela" in default and "Pedro Páramo" not in default
+    want = client.get("/perfil", params={"estado": "want"}).text
+    assert "Pedro Páramo" in want and "Rayuela" not in want
+
+
+def test_profile_has_logout_and_counts(client, db, ana):
+    leo = upsert_google_user(db, "s2", "leo@example.com", "Leo")
+    follow(db, ana, leo)
+    html = client.get("/perfil").text
+    assert "Cerrar sesión" in html and "1 siguiendo" in html
+
+
+def test_unknown_tab_falls_back_to_reading(client, ana):
+    assert client.get("/perfil", params={"estado": "zzz"}).status_code == 200
+
+
+def test_unknown_handle_is_404(client, ana):
+    assert client.get("/u/nadie").status_code == 404
+
+
+def test_other_profile_has_follow_button_and_own_does_not(client, db, ana):
+    leo = upsert_google_user(db, "s2", "leo@example.com", "Leo")
+    assert "Seguir" in client.get(f"/u/{leo.handle}").text
+    assert "Seguir" not in client.get(f"/u/{ana.handle}").text
+
+
+def test_follow_and_unfollow_routes(client, db, ana):
+    leo = upsert_google_user(db, "s2", "leo@example.com", "Leo")
+    response = client.post(f"/u/{leo.handle}/seguir", headers={"HX-Request": "true"})
+    assert response.status_code == 200 and "Dejar de seguir" in response.text
+    assert is_following(db, ana, leo)
+    client.post(f"/u/{leo.handle}/dejar-de-seguir", follow_redirects=False)
+    assert not is_following(db, ana, leo)
+
+
+def test_follow_self_is_400(client, ana):
+    assert client.post(f"/u/{ana.handle}/seguir").status_code == 400
+
+
+def test_search_page_finds_people(client, db, ana):
+    upsert_google_user(db, "s2", "j@example.com", "José Álvarez")
+    html = client.get("/buscar", params={"q": "jose"}).text
+    assert "José Álvarez" in html and 'href="/u/jose-alvarez"' in html
+
+
+def test_profile_requires_sign_in(client):
+    assert client.get("/perfil", follow_redirects=False).status_code == 303

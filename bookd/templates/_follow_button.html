@@ -1,0 +1,7 @@
+{# Expects `owner` and `following` #}
+<form id="follow" method="post"
+      action="/u/{{ owner.handle }}/{{ 'dejar-de-seguir' if following else 'seguir' }}"
+      hx-post="/u/{{ owner.handle }}/{{ 'dejar-de-seguir' if following else 'seguir' }}"
+      hx-target="#follow" hx-swap="outerHTML">
+  <button class="{{ 'quiet' if following else 'primary' }}">{{ "Dejar de seguir" if following else "Seguir" }}</button>
+</form>

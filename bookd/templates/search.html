@@ -10,7 +10,13 @@
 {% if books %}
 <h2>Libros</h2>
 {% for book in books %}{% include "_book_row.html" %}{% endfor %}
-{% elif q and not catalog_down %}
-<p class="empty">No encontramos libros para “{{ q }}”.</p>
+{% elif q and not catalog_down and not people %}
+<p class="empty">No encontramos nada para “{{ q }}”.</p>
+{% endif %}
+{% if people %}
+<h2>Personas</h2>
+{% for p in people %}
+<div class="row"><a class="title" href="/u/{{ p.handle }}">{{ p.display_name }}</a></div>
+{% endfor %}
 {% endif %}
 {% endblock %}

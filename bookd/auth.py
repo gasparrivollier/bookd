@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from bookd.config import get_settings
 from bookd.db import get_db
 from bookd.models import User
+from bookd.text import fold
 
 
 @lru_cache
@@ -51,6 +52,7 @@ def upsert_google_user(db: Session, sub: str, email: str, name: str) -> User:
         display_name=display,
         handle=_free_handle(db, _slug(display)),
     )
+    user.search_name = fold(f"{display} {user.handle}")
     db.add(user)
     db.flush()
     return user

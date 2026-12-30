@@ -1,0 +1,97 @@
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import RedirectResponse
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from bookd.auth import require_user
+from bookd.db import get_db
+from bookd.models import ShelfEntry, User
+from bookd.social import follow, following_count, is_following, unfollow
+from bookd.templating import templates
+
+router = APIRouter()
+
+TABS = (("reading", "Leyendo"), ("want", "Quiero leer"), ("read", "Leídos"))
+
+
+def _profile_response(request: Request, db: Session, viewer: User, owner: User, estado: str):
+    if estado not in {key for key, _ in TABS}:
+        estado = "reading"
+    entries = db.scalars(
+        select(ShelfEntry)
+        .where(ShelfEntry.user_id == owner.id, ShelfEntry.state == estado)
+        .order_by(ShelfEntry.updated_at.desc())
+    ).all()
+    is_me = viewer.id == owner.id
+    context = {
+        "active": "profile" if is_me else "search",
+        "owner": owner,
+        "is_me": is_me,
+        "following": False if is_me else is_following(db, viewer, owner),
+        "following_count": following_count(db, owner),
+        "tabs": TABS,
+        "estado": estado,
+        "entries": entries,
+    }
+    return templates.TemplateResponse(request, "profile.html", context)
+
+
+@router.get("/perfil")
+def my_profile(
+    request: Request,
+    estado: str = "reading",
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    return _profile_response(request, db, user, user, estado)
+
+
+def _by_handle(db: Session, handle: str) -> User:
+    owner = db.scalar(select(User).where(User.handle == handle))
+    if owner is None:
+        raise HTTPException(status_code=404, detail="Persona no encontrada")
+    return owner
+
+
+@router.get("/u/{handle}")
+def profile(
+    request: Request,
+    handle: str,
+    estado: str = "reading",
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    return _profile_response(request, db, user, _by_handle(db, handle), estado)
+
+
+def _follow_change(request: Request, handle: str, user: User, db: Session, *, add: bool):
+    target = _by_handle(db, handle)
+    try:
+        follow(db, user, target) if add else unfollow(db, user, target)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="No podés seguirte a vos mismo") from None
+    db.commit()
+    if request.headers.get("HX-Request"):
+        context = {"owner": target, "following": add}
+        return templates.TemplateResponse(request, "_follow_button.html", context)
+    return RedirectResponse(f"/u/{handle}", status_code=303)
+
+
+@router.post("/u/{handle}/seguir")
+def follow_user(
+    request: Request,
+    handle: str,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    return _follow_change(request, handle, user, db, add=True)
+
+
+@router.post("/u/{handle}/dejar-de-seguir")
+def unfollow_user(
+    request: Request,
+    handle: str,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    return _follow_change(request, handle, user, db, add=False)
