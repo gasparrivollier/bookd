@@ -76,7 +76,12 @@ def _client() -> httpx.Client:
 
 
 def get_catalog() -> Catalog:
-    return OpenLibraryCatalog(get_settings().open_library_base_url, _client())
+    settings = get_settings()
+    if settings.app_env == "test":
+        from bookd.testing_catalog import StaticCatalog
+
+        return StaticCatalog()
+    return OpenLibraryCatalog(settings.open_library_base_url, _client())
 
 
 def save_book(db: Session, hit: BookHit) -> Book:

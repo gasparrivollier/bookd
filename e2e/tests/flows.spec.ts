@@ -1,0 +1,99 @@
+import { test, expect, Browser, Page } from '@playwright/test';
+
+const run = Date.now().toString(36);
+
+async function signIn(browser: Browser, name: string): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: 'http://127.0.0.1:8001' });
+  const page = await context.newPage();
+  await page.goto(`/test/login?email=${name.toLowerCase()}-${run}@example.com&name=${name}%20${run}`);
+  await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
+  return page;
+}
+
+async function openBook(page: Page, query: string, title: string) {
+  await page.getByRole('link', { name: /Buscar/ }).click();
+  await page.getByPlaceholder(/Buscá un libro/).fill(query);
+  await page.keyboard.press('Enter');
+  await page.getByRole('link', { name: title }).click();
+}
+
+test('add a book to Quiero leer and see it on the profile', async ({ browser }) => {
+  const ana = await signIn(browser, 'Ana');
+  await openBook(ana, 'rayuela', 'Rayuela');
+  await ana.getByRole('button', { name: 'Quiero leer' }).click();
+  await expect(ana.getByRole('button', { name: 'Quiero leer' })).toHaveAttribute('aria-pressed', 'true');
+  await ana.getByRole('link', { name: /Perfil/ }).click();
+  await ana.getByRole('link', { name: 'Quiero leer' }).click();
+  await expect(ana.getByRole('img', { name: 'Rayuela' }).or(ana.getByText('Rayuela'))).toBeVisible();
+});
+
+test('finish, rate 4.5 and review; a follower sees it in Inicio', async ({ browser }) => {
+  const ana = await signIn(browser, 'Ana');
+  const leo = await signIn(browser, 'Leo');
+  // Leo follows Ana from the search page.
+  await leo.getByRole('link', { name: /Buscar/ }).click();
+  await leo.getByPlaceholder(/Buscá un libro/).fill(`ana ${run}`);
+  await leo.keyboard.press('Enter');
+  await leo.getByRole('link', { name: new RegExp(`Ana ${run}`, 'i') }).click();
+  await leo.getByRole('button', { name: 'Seguir', exact: true }).click();
+  await expect(leo.getByRole('button', { name: 'Dejar de seguir' })).toBeVisible();
+  // Ana finishes a book.
+  await openBook(ana, 'pedro', 'Pedro Páramo');
+  await ana.getByRole('button', { name: 'Leído' }).click();
+  await ana.getByLabel(/Tu puntuación/).selectOption('9');
+  await ana.getByLabel('Tu reseña').fill('Una joya');
+  await ana.getByRole('button', { name: 'Guardar' }).click();
+  // Leo sees it.
+  await leo.getByRole('link', { name: /Inicio/ }).click();
+  await expect(leo.getByText('terminó')).toBeVisible();
+  await expect(leo.getByText('★★★★½')).toBeVisible();
+});
+
+test('follow and unfollow from search', async ({ browser }) => {
+  await signIn(browser, 'Bea');
+  const ceci = await signIn(browser, 'Ceci');
+  await ceci.getByRole('link', { name: /Buscar/ }).click();
+  await ceci.getByPlaceholder(/Buscá un libro/).fill(`bea ${run}`);
+  await ceci.keyboard.press('Enter');
+  await ceci.getByRole('link', { name: new RegExp(`Bea ${run}`, 'i') }).click();
+  await ceci.getByRole('button', { name: 'Seguir', exact: true }).click();
+  await expect(ceci.getByRole('button', { name: 'Dejar de seguir' })).toBeVisible();
+  await ceci.getByRole('button', { name: 'Dejar de seguir' }).click();
+  await expect(ceci.getByRole('button', { name: 'Seguir', exact: true })).toBeVisible();
+});
+
+test('club: admin creates, member joins by link, both review, progress shows 2 de 2', async ({ browser }) => {
+  const admin = await signIn(browser, 'Dani');
+  const member = await signIn(browser, 'Eli');
+  await admin.getByRole('link', { name: /Club/ }).click();
+  await admin.getByPlaceholder('Nombre del club').fill(`Jueves ${run}`);
+  await admin.getByRole('button', { name: 'Crear club' }).click();
+  await admin.getByPlaceholder('Buscá el próximo libro').fill('cien');
+  await admin.keyboard.press('Enter');
+  await admin.getByRole('button', { name: 'Elegir' }).click();
+  await expect(admin.getByText('0 de 1 reseñas')).toBeVisible();
+  const link = await admin.getByRole('textbox', { name: '' }).last().inputValue();
+  await member.goto(link);
+  await expect(member.getByRole('heading', { name: `Jueves ${run}` })).toBeVisible();
+  await expect(member.getByText('0 de 2 reseñas')).toBeVisible();
+  await member.getByLabel('Tu puntuación').selectOption('8');
+  await member.getByLabel('Tu reseña').fill('Muy bueno');
+  await member.getByRole('button', { name: 'Escribir mi reseña' }).click();
+  await admin.reload();
+  await admin.getByLabel('Tu puntuación').selectOption('10');
+  await admin.getByRole('button', { name: 'Escribir mi reseña' }).click();
+  await expect(admin.getByText('2 de 2 reseñas')).toBeVisible();
+});
+
+test('a club member who is not the admin does not see "Cambiar libro"', async ({ browser }) => {
+  const admin = await signIn(browser, 'Fede');
+  const member = await signIn(browser, 'Gabi');
+  await admin.getByRole('link', { name: /Club/ }).click();
+  await admin.getByPlaceholder('Nombre del club').fill(`Viernes ${run}`);
+  await admin.getByRole('button', { name: 'Crear club' }).click();
+  await expect(admin.getByRole('heading', { name: 'Cambiar libro' })).toBeVisible();
+  const link = await admin.getByRole('textbox').last().inputValue();
+  await member.goto(link);
+  await expect(member.getByRole('heading', { name: `Viernes ${run}` })).toBeVisible();
+  await expect(member.getByRole('heading', { name: 'Cambiar libro' })).toHaveCount(0);
+});
