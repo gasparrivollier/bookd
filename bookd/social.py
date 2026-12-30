@@ -70,7 +70,11 @@ def feed(db: Session, user: User, limit: int = 30) -> list[FeedItem]:
         rows = db.execute(
             select(ShelfEntry, when)
             .join(Follow, Follow.followee_id == ShelfEntry.user_id)
-            .where(Follow.follower_id == user.id, ShelfEntry.state == state)
+            .where(
+                Follow.follower_id == user.id,
+                ShelfEntry.state == state,
+                ShelfEntry.imported.is_(False),
+            )
             .order_by(when.desc())
             .limit(limit)
         )

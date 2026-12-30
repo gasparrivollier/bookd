@@ -1,6 +1,8 @@
 from datetime import datetime
 
 from sqlalchemy import (
+    JSON,
+    Boolean,
     CheckConstraint,
     DateTime,
     ForeignKey,
@@ -67,6 +69,10 @@ class ShelfEntry(Base):
     half_stars: Mapped[int | None] = mapped_column(Integer)
     review: Mapped[str | None] = mapped_column(Text)
     club_id: Mapped[int | None] = mapped_column(ForeignKey("clubs.id", ondelete="SET NULL"))
+    # Brought in by an import: never shown in anyone's feed until the reader changes its state.
+    imported: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Imported without a catalog match; waiting in the reader's "Por vincular" inbox.
+    pending_link: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     want_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     updated_at: Mapped[datetime] = mapped_column(
@@ -147,3 +153,29 @@ class ClubBook(Base):
 
     book: Mapped[Book] = relationship()
     chosen_by: Mapped[User] = relationship()
+
+
+class ImportJob(Base):
+    """A Goodreads import: the parsed rows, plus progress so it can resume after a restart."""
+
+    __tablename__ = "import_jobs"
+    __table_args__ = (
+        CheckConstraint("status in ('queued', 'running', 'done', 'failed')", name="status_known"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    status: Mapped[str] = mapped_column(String(10), default="queued")
+    rows: Mapped[list] = mapped_column(JSON)
+    total: Mapped[int] = mapped_column(Integer, default=0)
+    processed: Mapped[int] = mapped_column(Integer, default=0)
+    shelf_read: Mapped[int] = mapped_column(Integer, default=0)
+    shelf_reading: Mapped[int] = mapped_column(Integer, default=0)
+    shelf_want: Mapped[int] = mapped_column(Integer, default=0)
+    matched: Mapped[int] = mapped_column(Integer, default=0)
+    pending: Mapped[int] = mapped_column(Integer, default=0)
+    existing: Mapped[int] = mapped_column(Integer, default=0)
+    skipped: Mapped[int] = mapped_column(Integer, default=0)
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = _now()
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
