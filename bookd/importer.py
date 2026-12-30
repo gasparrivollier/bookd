@@ -156,6 +156,8 @@ def _import_row(db, user, row, catalog, owned, retry_pause) -> tuple[str, str | 
         imported=True,
         pending_link=hit is None,
     )
+    if row.added_on:
+        entry.added_at = _noon(row.added_on)
     db.add(entry)
     db.flush()
     owned[key] = entry

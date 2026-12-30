@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from bookd.auth import require_user
 from bookd.db import get_db
 from bookd.models import ShelfEntry, User
+from bookd.shelf_view import build_view
 from bookd.social import follow, following_count, is_following, unfollow
 from bookd.templating import templates
 
@@ -20,8 +21,18 @@ def _profile_response(request: Request, db: Session, viewer: User, owner: User, 
     entries = db.scalars(
         select(ShelfEntry)
         .where(ShelfEntry.user_id == owner.id, ShelfEntry.state == estado)
-        .order_by(ShelfEntry.updated_at.desc())
+        .options(selectinload(ShelfEntry.book))
     ).all()
+    rated = db.execute(
+        select(ShelfEntry.book_id, func.avg(ShelfEntry.half_stars))
+        .where(
+            ShelfEntry.book_id.in_([e.book_id for e in entries]),
+            ShelfEntry.half_stars.is_not(None),
+        )
+        .group_by(ShelfEntry.book_id)
+    ).all()
+    general = {book_id: float(avg) for book_id, avg in rated}
+    view = build_view(list(entries), estado, request.query_params, general)
     counts = dict(
         db.execute(
             select(ShelfEntry.state, func.count())
@@ -50,7 +61,8 @@ def _profile_response(request: Request, db: Session, viewer: User, owner: User, 
         "following_count": following_count(db, owner),
         "tabs": TABS,
         "estado": estado,
-        "entries": entries,
+        "entries": view.entries,
+        "view": view,
     }
     return templates.TemplateResponse(request, "profile.html", context)
 
