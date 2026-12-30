@@ -2,8 +2,8 @@ import { test, expect, Browser, Page } from '@playwright/test';
 
 const run = Date.now().toString(36);
 
-async function signIn(browser: Browser, name: string): Promise<Page> {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: 'http://127.0.0.1:8001' });
+async function signIn(browser: Browser, name: string, extra: { userAgent?: string } = {}): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, baseURL: 'http://127.0.0.1:8001', ...extra });
   const page = await context.newPage();
   await page.goto(`/test/login?email=${name.toLowerCase()}-${run}@example.com&name=${name}%20${run}`);
   await expect(page.getByRole('heading', { name: 'Inicio' })).toBeVisible();
@@ -277,4 +277,61 @@ test('usernames: pick one, get found by @user, and an invalid one is refused', a
   await expect(seeker.getByText(`@mia_${run}`)).toBeVisible();
   await seeker.getByRole('link', { name: 'Mia', exact: true }).click();
   await expect(seeker).toHaveURL(new RegExp(`/u/mia_${run}$`));
+});
+
+
+/** What Chromium does when the app is installable: a one-off event carrying prompt(). */
+async function offerInstallPrompt(page: Page) {
+  await page.evaluate(() => {
+    const e = new Event('beforeinstallprompt') as Event & { prompt: () => Promise<void> };
+    e.prompt = async () => {
+      (window as unknown as { __installPrompted: boolean }).__installPrompted = true;
+    };
+    window.dispatchEvent(e);
+  });
+}
+
+test('install: nothing is offered until the browser says the app is installable', async ({ browser }) => {
+  const ines = await signIn(browser, 'Ines');
+  await expect(ines.locator('[data-install-banner]')).toBeHidden();
+  await ines.getByRole('link', { name: /Perfil/ }).click();
+  await expect(ines.getByRole('button', { name: 'Instalar la app' })).toBeHidden();
+});
+
+test('install: the banner on the first login installs through the browser prompt', async ({ browser }) => {
+  const ines = await signIn(browser, 'Ines');
+  await offerInstallPrompt(ines);
+  await expect(ines.getByText('Tené Litterato a un toque')).toBeVisible();
+  await ines.getByRole('button', { name: 'Instalar', exact: true }).click();
+  await expect.poll(() => ines.evaluate(() => (window as any).__installPrompted)).toBe(true);
+  await expect(ines.locator('[data-install-banner]')).toBeHidden();
+});
+
+test('install: dismissing is remembered and Perfil still offers the install', async ({ browser }) => {
+  const ines = await signIn(browser, 'Ines');
+  await offerInstallPrompt(ines);
+  await ines.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(ines.locator('[data-install-banner]')).toBeHidden();
+  await ines.reload();
+  await offerInstallPrompt(ines);
+  await expect(ines.locator('[data-install-banner]')).toBeHidden();
+  await ines.getByRole('link', { name: /Perfil/ }).click();
+  await offerInstallPrompt(ines);
+  await ines.getByRole('button', { name: 'Instalar la app' }).click();
+  await expect.poll(() => ines.evaluate(() => (window as any).__installPrompted)).toBe(true);
+});
+
+test('install: iPhone Safari shows the Add to Home Screen steps', async ({ browser }) => {
+  const ines = await signIn(browser, 'Ines', {
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1',
+  });
+  await expect(ines.getByText('Tené Litterato a un toque')).toBeVisible();
+  await ines.getByRole('button', { name: 'Instalar', exact: true }).click();
+  await expect(ines.getByRole('dialog')).toContainText('Agregar a pantalla de inicio');
+  await ines.getByRole('button', { name: 'Listo' }).click();
+  await expect(ines.getByRole('dialog')).toHaveCount(0);
+  await expect(ines.getByText('Tené Litterato a un toque')).toBeVisible();
+  await ines.getByRole('button', { name: 'Cerrar' }).click();
+  await expect(ines.locator('[data-install-banner]')).toBeHidden();
 });

@@ -257,3 +257,15 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .handle { color: var(--muted); font-size: .9rem; margin: -4px 0 10px; }
 .handle a { color: var(--accent); }
 .row .handle { margin: 0 0 0 8px; }
+
+/* Install banner and iOS steps */
+.install-banner[hidden], [data-install-settings][hidden] { display: none; }
+.install-banner { display: flex; align-items: center; gap: 10px; margin: 8px 0 14px; padding: 10px 12px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; }
+.install-banner .grow { display: flex; flex-direction: column; min-width: 0; font-size: .92rem; line-height: 1.25; }
+.install-banner .logo-mini { flex: none; width: 36px; height: 36px; border-radius: 8px; }
+.install-banner .mini-btn { flex: none; min-height: 36px; padding: 4px 12px; border-radius: 999px; font-size: .85rem; }
+.install-link { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; margin: 10px 0; }
+#install-ios { max-width: 340px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--ink); padding: 20px; }
+#install-ios::backdrop { background: rgba(0, 0, 0, .5); }
+#install-ios h2 { margin: 0 0 8px; font-size: 1.2rem; text-transform: none; letter-spacing: 0; color: var(--ink); }
+#install-ios ol { padding-left: 20px; margin: 0 0 16px; line-height: 1.7; }

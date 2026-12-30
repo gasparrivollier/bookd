@@ -110,6 +110,7 @@
 <a class="notice" href="/importar/pendientes">Tenés {{ pending_count }} libro{{ "" if pending_count == 1 else "s" }} por vincular</a>
 {% endif %}
 <a class="button import-link" href="/importar">{{ icon("plus") }} Importar desde Goodreads</a>
+<button type="button" class="button install-link" data-install-settings data-install-action hidden>{{ icon("plus") }} Instalar la app</button>
 <div class="theme-switch">
   <span>{{ icon("moon") }} Tema</span>
   <div class="opts" role="group" aria-label="Tema">
