@@ -20,6 +20,9 @@
   <a href="?estado={{ key }}" class="{% if key == estado %}on{% endif %}">{{ label }}</a>
   {% endfor %}
 </nav>
+{% if estado == "diario" %}
+{% include "_diary.html" %}
+{% else %}
 {% if view.controls and view.total > 1 %}
 <form class="shelf-bar" method="get" action="{{ request.url.path }}"
       hx-get="{{ request.url.path }}" hx-target="#shelf-results" hx-select="#shelf-results" hx-swap="outerHTML"
@@ -105,6 +108,7 @@
 <p class="empty">Todavía no hay libros acá.</p>
 {% endif %}
 </div>
+{% endif %}
 {% if is_me %}
 {% if pending_count %}
 <a class="notice" href="/importar/pendientes">Tenés {{ pending_count }} libro{{ "" if pending_count == 1 else "s" }} por vincular</a>

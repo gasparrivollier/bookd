@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from bookd.auth import require_user
 from bookd.db import get_db
+from bookd.diary import diary, group_by_month
 from bookd.models import ShelfEntry, User
 from bookd.shelf_view import build_view
 from bookd.social import (
@@ -21,17 +22,26 @@ from bookd.usernames import change_username, resolve
 
 router = APIRouter()
 
-TABS = (("reading", "Leyendo"), ("want", "Quiero leer"), ("read", "Leídos"))
+TABS = (
+    ("reading", "Leyendo"),
+    ("want", "Quiero leer"),
+    ("read", "Leídos"),
+    ("diario", "Diario"),
+)
 
 
 def _profile_response(request: Request, db: Session, viewer: User, owner: User, estado: str):
     if estado not in {key for key, _ in TABS}:
         estado = "reading"
-    entries = db.scalars(
-        select(ShelfEntry)
-        .where(ShelfEntry.user_id == owner.id, ShelfEntry.state == estado)
-        .options(selectinload(ShelfEntry.book))
-    ).all()
+    entries = (
+        []
+        if estado == "diario"
+        else db.scalars(
+            select(ShelfEntry)
+            .where(ShelfEntry.user_id == owner.id, ShelfEntry.state == estado)
+            .options(selectinload(ShelfEntry.book))
+        ).all()
+    )
     rated = db.execute(
         select(
             ShelfEntry.book_id, func.avg(ShelfEntry.half_stars), func.count(ShelfEntry.half_stars)
@@ -76,6 +86,7 @@ def _profile_response(request: Request, db: Session, viewer: User, owner: User, 
         "estado": estado,
         "entries": view.entries,
         "view": view,
+        "diary_months": group_by_month(diary(db, owner)) if estado == "diario" else [],
         "general": general,
         "general_n": general_n,
     }
