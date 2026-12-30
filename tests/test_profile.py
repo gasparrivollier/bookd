@@ -31,7 +31,26 @@ def test_profile_has_logout_and_counts(client, db, ana):
     leo = upsert_google_user(db, "s2", "leo@example.com", "Leo")
     follow(db, ana, leo)
     html = client.get("/perfil").text
-    assert "Cerrar sesión" in html and "1 siguiendo" in html
+    assert "Cerrar sesión" in html
+    assert "<b>1</b><span>siguiendo</span>" in html
+
+
+def test_profile_stats_count_read_and_reading(client, db, ana):
+    for i, state in enumerate(["read", "read", "reading", "want"]):
+        book = save_book(db, BookHit(f"OL{i}W", f"Libro {i}", None, None, None))
+        set_state(db, ana, book, state)
+    html = client.get("/perfil").text
+    assert "<b>2</b><span>leídos</span>" in html
+    assert "<b>1</b><span>leyendo</span>" in html
+
+
+def test_own_profile_has_theme_switch_and_others_do_not(client, db, ana):
+    own = client.get("/perfil").text
+    for choice in ("light", "dark", "auto"):
+        assert f'data-theme-choice="{choice}"' in own
+    leo = upsert_google_user(db, "s3", "leo3@example.com", "Leo")
+    other = client.get(f"/u/{leo.handle}").text
+    assert "data-theme-choice" not in other
 
 
 def test_unknown_tab_falls_back_to_reading(client, ana):

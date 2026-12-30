@@ -1,0 +1,4 @@
+{# Phosphor icon drawn with a CSS mask so it takes the text colour. #}
+{% macro icon(name, fill=False) -%}
+<i class="ic" aria-hidden="true" style="--u:url(/static/icons/{{ name }}{{ '-fill' if fill }}.svg)"></i>
+{%- endmacro %}

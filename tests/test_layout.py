@@ -11,7 +11,7 @@ def test_bottom_bar_has_four_tabs_in_order(client):
     sign_in(client)
     html = client.get("/").text
     labels = re.findall(
-        r'<a class="tab[^"]*" href="([^"]+)"[^>]*>\s*<span[^>]*>[^<]*</span>\s*([^<]+?)\s*</a>',
+        r'<a class="tab[^"]*" href="([^"]+)"[^>]*>\s*<i[^>]*></i>\s*<span>([^<]+)</span>\s*</a>',
         html,
     )
     assert [(href, label) for href, label in labels] == [
@@ -38,9 +38,38 @@ def test_static_assets_served(client):
     assert client.get("/static/htmx.min.js").status_code == 200
 
 
+def test_fonts_and_icons_are_self_hosted(client):
+    for path in (
+        "/static/fonts/inter.woff2",
+        "/static/fonts/newsreader.woff2",
+        "/static/fonts/newsreader-italic.woff2",
+        "/static/icons/house.svg",
+        "/static/icons/house-fill.svg",
+    ):
+        assert client.get(path).status_code == 200, path
+
+
+def test_theme_script_runs_before_stylesheet(client):
+    sign_in(client)
+    html = client.get("/").text
+    script = html.index("localStorage")
+    assert script < html.index("/static/style.css")
+
+
+def test_no_third_party_requests(client):
+    sign_in(client)
+    html = client.get("/").text + client.get("/static/style.css").text
+    assert "googleapis" not in html and "jsdelivr" not in html and "unpkg" not in html
+
+
 def test_stars_filter():
     assert stars(2) == "★"
     assert stars(9) == "★★★★½"
     assert stars(1) == "½"
     assert stars(10) == "★★★★★"
     assert stars(None) == ""
+
+
+def test_login_page_offers_google_and_tagline(client):
+    html = client.get("/ingresar").text
+    assert 'href="/auth/google"' in html and "Litterato" in html

@@ -27,6 +27,15 @@ def ago(moment: datetime) -> str:
     return f"hace {int(seconds // 86400)} d"
 
 
+MONTHS = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+
+def day(moment: datetime) -> str:
+    """'15 jun 2025'."""
+    return f"{moment.day} {MONTHS[moment.month - 1]} {moment.year}"
+
+
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.filters["stars"] = stars
 templates.env.filters["ago"] = ago
+templates.env.filters["day"] = day

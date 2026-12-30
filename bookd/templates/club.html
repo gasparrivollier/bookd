@@ -1,13 +1,14 @@
 {% extends "base.html" %}
-{% block title %}{{ club.name }} · Bookd{% endblock %}
+{% from "_icons.html" import icon %}
+{% block title %}{{ club.name }} · Litterato{% endblock %}
 {% block content %}
 <h1>{{ club.name }}</h1>
 {% if current %}
-<p class="muted">Leyendo ahora</p>
-<div class="row">
+<h2>Leyendo ahora</h2>
+<div class="club-book">
   {% if current.book.cover_url %}<img class="cover" src="{{ current.book.cover_url }}" alt="" loading="lazy">
-  {% else %}<div class="cover placeholder">Sin portada</div>{% endif %}
-  <div class="grow">
+  {% else %}<div class="cover placeholder">{{ current.book.title }}</div>{% endif %}
+  <div>
     <a class="title" href="/libro/{{ current.book.open_library_id }}">{{ current.book.title }}</a>
     <div class="muted">{{ current.book.author or "Autor desconocido" }}</div>
     <div class="muted">elegido por {{ current.chosen_by.display_name }}</div>
@@ -15,14 +16,9 @@
   </div>
 </div>
 <form class="card" method="post" action="/club/{{ club.id }}/resena">
-  <label for="half_stars">Tu puntuación</label>
-  <select id="half_stars" name="half_stars">
-    <option value="">Sin puntuar</option>
-    {% for n in range(1, 11) %}
-    <option value="{{ n }}" {% if my_entry and my_entry.half_stars == n %}selected{% endif %}>{{ n | stars }}</option>
-    {% endfor %}
-  </select>
-  <label for="texto">Tu reseña</label>
+  <div class="sec">Tu puntuación</div>
+  {% with entry=my_entry %}{% include "_rating.html" %}{% endwith %}
+  <div class="sec"><label for="texto">Tu reseña</label></div>
   <textarea id="texto" name="texto" maxlength="5000" placeholder="¿Qué te pareció?">{{ (my_entry.review if my_entry else "") or "" }}</textarea>
   <p><button class="primary">Escribir mi reseña</button></p>
 </form>
@@ -30,16 +26,17 @@
 <div class="card">
   <a href="/u/{{ r.user.handle }}"><strong>{{ r.user.display_name }}</strong></a>
   <span class="stars">{{ r.half_stars | stars }}</span>
-  {% if r.review %}<p>{{ r.review }}</p>{% endif %}
+  {% if r.review %}<p class="rev">{{ r.review }}</p>{% endif %}
 </div>
 {% endfor %}
 {% else %}
-<p class="empty">Todavía no hay libro elegido.</p>
+<div class="empty">{{ icon("book-open") }}<p>Todavía no hay libro elegido.</p></div>
 {% endif %}
 
 {% if is_admin %}
 <h2>Cambiar libro</h2>
-<form method="get" action="/club/{{ club.id }}">
+<form class="search" method="get" action="/club/{{ club.id }}" role="search">
+  {{ icon("magnifying-glass") }}
   <input type="search" name="q" value="{{ q }}" placeholder="Buscá el próximo libro">
 </form>
 {% if catalog_down %}<p class="notice">No pudimos buscar libros ahora. Probá de nuevo en un rato.</p>{% endif %}
@@ -52,13 +49,18 @@
 {% endfor %}
 <h2>Invitar</h2>
 <p class="muted">Compartí este link para que otros se sumen:</p>
-<input type="text" readonly value="{{ invite_url }}" onclick="this.select()">
+<input type="text" readonly value="{{ invite_url }}" onclick="this.select()" aria-label="Link de invitación">
 {% endif %}
 
 {% if past %}
 <h2>Ya leídos</h2>
-{% for p in past %}
-<div class="row"><a class="title" href="/libro/{{ p.book.open_library_id }}">{{ p.book.title }}</a></div>
-{% endfor %}
+<div class="grid">
+  {% for p in past %}
+  <a href="/libro/{{ p.book.open_library_id }}">
+    {% if p.book.cover_url %}<img class="cover" src="{{ p.book.cover_url }}" alt="{{ p.book.title }}" loading="lazy">
+    {% else %}<div class="cover placeholder">{{ p.book.title }}</div>{% endif %}
+  </a>
+  {% endfor %}
+</div>
 {% endif %}
 {% endblock %}

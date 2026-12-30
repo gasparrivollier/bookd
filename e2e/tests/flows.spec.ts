@@ -40,13 +40,15 @@ test('finish, rate 4.5 and review; a follower sees it in Inicio', async ({ brows
   // Ana finishes a book.
   await openBook(ana, 'pedro', 'Pedro Páramo');
   await ana.getByRole('button', { name: 'Leído' }).click();
-  await ana.getByLabel(/Tu puntuación/).selectOption('9');
-  await ana.getByLabel('Tu reseña').fill('Una joya');
+  await ana.locator('label[for="hs9"]').click();
+  await ana.getByRole('textbox', { name: /Reseña/ }).fill('Una joya');
   await ana.getByRole('button', { name: 'Guardar' }).click();
   // Leo sees it.
   await leo.getByRole('link', { name: /Inicio/ }).click();
   await expect(leo.getByText('terminó')).toBeVisible();
+  await leo.getByRole('link', { name: 'Pedro Páramo', exact: true }).click();
   await expect(leo.getByText('★★★★½')).toBeVisible();
+  await expect(leo.getByText('Una joya')).toBeVisible();
 });
 
 test('follow and unfollow from search', async ({ browser }) => {
@@ -76,11 +78,11 @@ test('club: admin creates, member joins by link, both review, progress shows 2 d
   await member.goto(link);
   await expect(member.getByRole('heading', { name: `Jueves ${run}` })).toBeVisible();
   await expect(member.getByText('0 de 2 reseñas')).toBeVisible();
-  await member.getByLabel('Tu puntuación').selectOption('8');
+  await member.locator('label[for="hs8"]').click();
   await member.getByLabel('Tu reseña').fill('Muy bueno');
   await member.getByRole('button', { name: 'Escribir mi reseña' }).click();
   await admin.reload();
-  await admin.getByLabel('Tu puntuación').selectOption('10');
+  await admin.locator('label[for="hs10"]').click();
   await admin.getByRole('button', { name: 'Escribir mi reseña' }).click();
   await expect(admin.getByText('2 de 2 reseñas')).toBeVisible();
 });
@@ -96,4 +98,34 @@ test('a club member who is not the admin does not see "Cambiar libro"', async ({
   await member.goto(link);
   await expect(member.getByRole('heading', { name: `Viernes ${run}` })).toBeVisible();
   await expect(member.getByRole('heading', { name: 'Cambiar libro' })).toHaveCount(0);
+});
+
+test('theme switch persists across reloads and auto clears it', async ({ browser }) => {
+  const ana = await signIn(browser, 'Tema');
+  await ana.getByRole('link', { name: /Perfil/ }).click();
+  await ana.getByRole('button', { name: 'Oscuro' }).click();
+  await expect(ana.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await ana.reload();
+  await expect(ana.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await ana.getByRole('button', { name: 'Auto' }).click();
+  await expect(ana.locator('html')).not.toHaveAttribute('data-theme', /.+/);
+});
+
+test('re-read: second read keeps the first one in the history', async ({ browser }) => {
+  const ana = await signIn(browser, 'Relee');
+  await openBook(ana, 'cien', 'Cien años de soledad');
+  await ana.getByRole('button', { name: 'Leído' }).click();
+  await ana.locator('label[for="hs8"]').click();
+  await ana.getByRole('textbox', { name: /Reseña/ }).fill('Primera lectura');
+  await ana.getByRole('button', { name: 'Guardar' }).click();
+  await expect(ana.getByText('Primera lectura')).toBeVisible();
+  await ana.getByRole('link', { name: 'Registrar otra lectura' }).click();
+  await expect(ana.getByLabel('Es una relectura')).toBeChecked();
+  await ana.locator('label[for="hs10"]').click();
+  await ana.getByRole('textbox', { name: /Reseña/ }).fill('Segunda lectura');
+  await ana.getByRole('button', { name: 'Guardar' }).click();
+  await expect(ana.getByText('Leído 2 veces')).toBeVisible();
+  await expect(ana.getByText('Segunda lectura')).toBeVisible();
+  await expect(ana.getByText('Lecturas anteriores')).toBeVisible();
+  await expect(ana.getByText('Primera lectura')).toBeVisible();
 });

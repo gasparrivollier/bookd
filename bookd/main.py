@@ -11,7 +11,7 @@ from bookd.templating import BASE_DIR, templates
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title="Bookd")
+    app = FastAPI(title="Litterato")
     app.add_middleware(
         SessionMiddleware,
         secret_key=settings.session_secret,

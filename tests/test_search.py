@@ -36,3 +36,10 @@ def test_missing_author_and_cover_use_placeholders(client, catalog):
 
 def test_search_requires_sign_in(client):
     assert client.get("/buscar", follow_redirects=False).status_code == 303
+
+
+def test_search_page_has_no_page_title(client):
+    client.get("/test/login", params={"email": "ana@example.com", "name": "Ana"})
+    html = client.get("/buscar").text
+    assert "<h1" not in html
+    assert 'type="search"' in html

@@ -1,6 +1,6 @@
-# Deploying Bookd
+# Deploying Litterato (litterato.com)
 
-Bookd runs on the same VPS as Yvoty, behind the shared **edge** Caddy (repo `gasparrivollier/edge`, `~/edge` on the VPS), which owns ports 80/443 and the TLS certificates. A release is a `v*` tag: CI runs, the image is built and pushed to `ghcr.io`, and `deploy/deploy.sh <sha>` starts it.
+Litterato (repo and image name: `bookd`) runs on the same VPS as Yvoty, behind the shared **edge** Caddy (repo `gasparrivollier/edge`, `~/edge` on the VPS), which owns ports 80/443 and the TLS certificates. A release is a `v*` tag: CI runs, the image is built and pushed to `ghcr.io`, and `deploy/deploy.sh <sha>` starts it.
 
 ## One-time setup
 

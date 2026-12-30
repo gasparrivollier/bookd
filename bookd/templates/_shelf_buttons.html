@@ -1,25 +1,60 @@
-{# Expects `book` and `entry` (the viewer's shelf entry or None) #}
+{# Expects `book`, `entry` (the viewer's shelf entry or None) and optional `sheet_open` #}
+{% from "_icons.html" import icon %}
 <div id="shelf">
   <form class="shelf-buttons" method="post" action="/libro/{{ book.open_library_id }}/estado"
         hx-post="/libro/{{ book.open_library_id }}/estado" hx-target="#shelf" hx-swap="outerHTML">
-    {% for value, label in [("want", "Quiero leer"), ("reading", "Leyendo"), ("read", "Leído")] %}
-    <button name="estado" value="{{ value }}" class="{% if entry and entry.state == value %}on{% endif %}"
-            {% if entry and entry.state == value %}aria-pressed="true"{% endif %}>{{ label }}</button>
+    {% for value, label, ico in [("want", "Quiero leer", "bookmark-simple"), ("reading", "Leyendo", "book-open"), ("read", "Leído", "check-circle")] %}
+    {% set active = entry and entry.state == value %}
+    <button name="estado" value="{{ value }}" class="{% if active %}on{% endif %}"{% if active %} aria-pressed="true"{% endif %}>
+      {{ icon(ico, fill=active) }}<span>{{ label }}</span>
+    </button>
     {% endfor %}
-    {% if entry %}<button name="estado" value="none" class="quiet">Quitar</button>{% endif %}
   </form>
-  {% if entry and entry.state == "read" %}
-  <form class="card" method="post" action="/libro/{{ book.open_library_id }}/resena">
-    <label for="half_stars">Tu puntuación <span class="stars">{{ entry.half_stars | stars }}</span></label>
-    <select id="half_stars" name="half_stars">
-      <option value="">Sin puntuar</option>
-      {% for n in range(1, 11) %}
-      <option value="{{ n }}" {% if entry.half_stars == n %}selected{% endif %}>{{ n | stars }}</option>
-      {% endfor %}
-    </select>
-    <label for="texto">Tu reseña</label>
-    <textarea id="texto" name="texto" maxlength="5000" placeholder="¿Qué te pareció?">{{ entry.review or "" }}</textarea>
-    <p><button class="primary">Guardar</button></p>
+  {% if entry %}
+  <form method="post" action="/libro/{{ book.open_library_id }}/estado" hx-post="/libro/{{ book.open_library_id }}/estado" hx-target="#shelf" hx-swap="outerHTML">
+    <button name="estado" value="none" class="quiet">Quitar de mi estantería</button>
+  </form>
+  {% endif %}
+  {% if entry and entry.state == "read" and not sheet_open %}
+  <div class="card">
+    <h2>{% if entry.read_count > 1 %}Leído {{ entry.read_count }} veces{% else %}Tu reseña{% endif %}</h2>
+    {% if entry.read_at %}<div class="muted">Terminado el {{ entry.read_at | day }}</div>{% endif %}
+    {% if entry.half_stars %}<div class="stars">{{ entry.half_stars | stars }}</div>{% endif %}
+    {% if entry.review %}<p class="rev">{{ entry.review }}</p>{% endif %}
+    <p class="card-links">
+      <a href="/libro/{{ book.open_library_id }}?resenar=1">{{ "Editar reseña" if (entry.half_stars or entry.review) else "Escribir reseña" }}</a>
+      <a href="/libro/{{ book.open_library_id }}?resenar=1&amp;relectura=1">Registrar otra lectura</a>
+    </p>
+  </div>
+  {% if entry.past_reads %}
+  <h2>Lecturas anteriores</h2>
+  {% for p in entry.past_reads %}
+  <div class="card">
+    <div class="muted">{{ p.read_at | day }}</div>
+    {% if p.half_stars %}<div class="stars">{{ p.half_stars | stars }}</div>{% endif %}
+    {% if p.review %}<p class="rev">{{ p.review }}</p>{% endif %}
+  </div>
+  {% endfor %}
+  {% endif %}
+  {% endif %}
+  {% if entry and entry.state == "read" and sheet_open %}
+  <div class="dim"></div>
+  <form class="sheet" method="post" action="/libro/{{ book.open_library_id }}/resena" aria-label="Reseña de {{ book.title }}">
+    <div class="grab"></div>
+    <a class="close" href="/libro/{{ book.open_library_id }}" aria-label="Cerrar">Cerrar</a>
+    <span class="title">{{ book.title }}</span>
+    <div class="muted">Marcado como leído</div>
+    <div class="sec">Tu puntuación</div>
+    {% with entry=(None if reread_mode else entry) %}{% include "_rating.html" %}{% endwith %}
+    <div class="sec"><label for="fecha">Terminé el</label></div>
+    <input type="date" id="fecha" name="fecha" value="{{ read_date }}" max="{{ today }}">
+    {% if has_prior or reread_mode %}
+    <label class="switch-row"><span>{{ icon("arrows-clockwise") }} Es una relectura</span>
+      <input type="checkbox" name="relectura" value="1"{% if reread_mode %} checked{% endif %}></label>
+    {% endif %}
+    <div class="sec"><label for="texto">Reseña (opcional)</label></div>
+    <textarea id="texto" name="texto" maxlength="5000" placeholder="¿Qué te pareció?">{{ "" if reread_mode else (entry.review or "") }}</textarea>
+    <button class="primary full">Guardar</button>
   </form>
   {% endif %}
 </div>

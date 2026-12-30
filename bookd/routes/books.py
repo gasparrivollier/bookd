@@ -1,3 +1,5 @@
+from datetime import UTC, date, datetime
+
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import or_, select
@@ -58,10 +60,27 @@ def _followed_reviews(db: Session, user: User, book: Book | BookHit) -> list[She
     )
 
 
+def _sheet_context(entry: ShelfEntry | None, reread_mode: bool = False) -> dict:
+    """What the review sheet needs: the finish date, whether to offer the re-read switch."""
+    today = datetime.now(UTC).date()
+    read_date = today
+    if entry is not None and entry.read_at is not None and not reread_mode:
+        read_date = entry.read_at.date()
+    has_prior = entry is not None and bool(entry.half_stars or entry.review or entry.past_reads)
+    return {
+        "today": today.isoformat(),
+        "read_date": read_date.isoformat(),
+        "reread_mode": reread_mode,
+        "has_prior": has_prior,
+    }
+
+
 @router.get("/libro/{open_library_id}")
 def book_page(
     request: Request,
     open_library_id: str,
+    resenar: str = "",
+    relectura: str = "",
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
     catalog: Catalog = Depends(get_catalog),
@@ -72,11 +91,15 @@ def book_page(
         return templates.TemplateResponse(
             request, "book_unavailable.html", {"active": "search"}, status_code=503
         )
+    entry = _own_entry(db, user, book)
+    sheet_open = resenar == "1" and entry is not None and entry.state == "read"
     context = {
         "active": "search",
         "book": book,
-        "entry": _own_entry(db, user, book),
+        "entry": entry,
+        "sheet_open": sheet_open,
         "reviews": _followed_reviews(db, user, book),
+        **_sheet_context(entry, reread_mode=sheet_open and relectura == "1"),
     }
     return templates.TemplateResponse(request, "book.html", context)
 
@@ -100,9 +123,16 @@ def change_state(
         raise HTTPException(status_code=400, detail="Estado inválido") from None
     db.commit()
     if request.headers.get("HX-Request"):
-        context = {"book": book, "entry": _own_entry(db, user, book)}
+        entry = _own_entry(db, user, book)
+        context = {
+            "book": book,
+            "entry": entry,
+            "sheet_open": estado == "read",
+            **_sheet_context(entry),
+        }
         return templates.TemplateResponse(request, "_shelf_buttons.html", context)
-    return RedirectResponse(f"/libro/{open_library_id}", status_code=303)
+    suffix = "?resenar=1" if estado == "read" else ""
+    return RedirectResponse(f"/libro/{open_library_id}{suffix}", status_code=303)
 
 
 @router.post("/libro/{open_library_id}/resena")
@@ -110,6 +140,8 @@ def save_review(
     open_library_id: str,
     half_stars: str = Form(""),
     texto: str = Form(""),
+    relectura: str = Form(""),
+    fecha: str = Form(""),
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
     catalog: Catalog = Depends(get_catalog),
@@ -117,7 +149,8 @@ def save_review(
     book = _book_for_write(db, catalog, open_library_id)
     try:
         stars = int(half_stars) if half_stars.strip() else None
-        set_review(db, user, book, stars, texto)
+        finished_on = date.fromisoformat(fecha.strip()) if fecha.strip() else None
+        set_review(db, user, book, stars, texto, reread=relectura == "1", finished_on=finished_on)
     except ValueError:
         raise HTTPException(status_code=400, detail="Reseña inválida") from None
     db.commit()

@@ -69,6 +69,27 @@ class ShelfEntry(Base):
 
     user: Mapped[User] = relationship()
     book: Mapped[Book] = relationship()
+    # Earlier reads of the same book, newest first. This entry holds the latest read.
+    past_reads: Mapped[list["PastRead"]] = relationship(
+        order_by="PastRead.read_at.desc()", cascade="all, delete-orphan"
+    )
+
+    @property
+    def read_count(self) -> int:
+        return 1 + len(self.past_reads)
+
+
+class PastRead(Base):
+    __tablename__ = "past_reads"
+    __table_args__ = (CheckConstraint("half_stars between 1 and 10", name="past_half_stars_range"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    entry_id: Mapped[int] = mapped_column(
+        ForeignKey("shelf_entries.id", ondelete="CASCADE"), index=True
+    )
+    read_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    half_stars: Mapped[int | None] = mapped_column(Integer)
+    review: Mapped[str | None] = mapped_column(Text)
 
 
 class Follow(Base):
