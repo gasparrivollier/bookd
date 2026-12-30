@@ -1,0 +1,20 @@
+{# Expects `job`. Polls itself while the import is active. #}
+<div id="import-progress"{% if job.status in ("queued", "running") %} hx-get="/importar/{{ job.id }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  {% if job.status in ("queued", "running") %}
+  <p>{{ "En cola…" if job.status == "queued" else "Importando…" }} <strong>{{ job.processed }} de {{ job.total }}</strong></p>
+  <progress max="{{ job.total or 1 }}" value="{{ job.processed }}"></progress>
+  <p class="muted">Podés seguir usando Litterato mientras tanto. <a href="/importar/{{ job.id }}">Actualizar</a></p>
+  {% elif job.status == "failed" %}
+  <p class="notice error" role="alert">No pudimos terminar la importación. Probá de nuevo en un rato.</p>
+  {% else %}
+  <div class="card">
+    <h2>Listo</h2>
+    <p><strong>{{ job.shelf_read }}</strong> leídos · <strong>{{ job.shelf_reading }}</strong> leyendo · <strong>{{ job.shelf_want }}</strong> quiero leer</p>
+    <p class="muted">{{ job.matched }} encontrados en el catálogo{% if job.existing %} · {{ job.existing }} ya estaban{% endif %}{% if job.skipped %} · {{ job.skipped }} omitidos{% endif %}</p>
+  </div>
+  {% if job.pending %}
+  <a class="notice" href="/importar/pendientes">{{ job.pending }} libro{{ "" if job.pending == 1 else "s" }} para vincular. Revisalos</a>
+  {% endif %}
+  <p><a class="button primary" href="/perfil?estado=read">Ver mi estantería</a></p>
+  {% endif %}
+</div>

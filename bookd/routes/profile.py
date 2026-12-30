@@ -30,7 +30,17 @@ def _profile_response(request: Request, db: Session, viewer: User, owner: User, 
         ).all()
     )
     is_me = viewer.id == owner.id
+    pending_count = (
+        db.scalar(
+            select(func.count()).where(
+                ShelfEntry.user_id == owner.id, ShelfEntry.pending_link.is_(True)
+            )
+        )
+        if is_me
+        else 0
+    )
     context = {
+        "pending_count": pending_count,
         "read_count": counts.get("read", 0),
         "reading_count": counts.get("reading", 0),
         "active": "profile" if is_me else "search",
