@@ -99,34 +99,46 @@ def _local_book(db: Session, row: GoodreadsRow) -> Book:
     return book
 
 
+def _fill_missing(entry: ShelfEntry, row: GoodreadsRow) -> None:
+    """A re-import completes what an earlier import left empty, never what the reader set."""
+    if not entry.imported or entry.state != "read" or SHELVES.get(row.shelf) != "read":
+        return
+    if entry.half_stars is None and row.half_stars is not None:
+        entry.half_stars = row.half_stars
+    if entry.review is None and row.review is not None:
+        entry.review = row.review
+
+
 def _import_row(db, user, row, catalog, owned, retry_pause) -> tuple[str, str | None]:
     state = SHELVES.get(row.shelf)
     if state is None:
         return "skipped", None
     key = _key(row.title, row.author)
     if key in owned:
+        _fill_missing(owned[key], row)
         return "existing", None
     hit = match_row(catalog, row, retry_pause)
     book = save_book(db, hit) if hit else _local_book(db, row)
-    if db.scalar(
-        select(ShelfEntry.id).where(ShelfEntry.user_id == user.id, ShelfEntry.book_id == book.id)
-    ):
-        return "existing", None
-    db.add(
-        ShelfEntry(
-            user_id=user.id,
-            book_id=book.id,
-            state=state,
-            half_stars=row.half_stars if state == "read" else None,
-            review=row.review if state == "read" else None,
-            read_at=_noon(row.read_on or row.added_on) if state == "read" else None,
-            want_at=_noon(row.added_on) if state == "want" else None,
-            imported=True,
-            pending_link=hit is None,
-        )
+    current = db.scalar(
+        select(ShelfEntry).where(ShelfEntry.user_id == user.id, ShelfEntry.book_id == book.id)
     )
+    if current is not None:
+        _fill_missing(current, row)
+        return "existing", None
+    entry = ShelfEntry(
+        user_id=user.id,
+        book_id=book.id,
+        state=state,
+        half_stars=row.half_stars if state == "read" else None,
+        review=row.review if state == "read" else None,
+        read_at=_noon(row.read_on or row.added_on) if state == "read" else None,
+        want_at=_noon(row.added_on) if state == "want" else None,
+        imported=True,
+        pending_link=hit is None,
+    )
+    db.add(entry)
     db.flush()
-    owned.add(key)
+    owned[key] = entry
     return ("matched" if hit else "pending"), state
 
 
@@ -157,7 +169,7 @@ def run_job(
         db.commit()
         user = db.get(User, job.user_id)
         owned = {
-            _key(e.book.title, e.book.author)
+            _key(e.book.title, e.book.author): e
             for e in db.scalars(select(ShelfEntry).where(ShelfEntry.user_id == user.id))
         }
         try:

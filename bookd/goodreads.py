@@ -71,6 +71,15 @@ def _int(cell: str | None) -> int | None:
     return int(cell) if cell.isdigit() else None
 
 
+def _half_stars(cell: str | None) -> int | None:
+    """Goodreads rates 1-5 and exports decimals such as "4.0" or "3.5"; 0 means unrated."""
+    try:
+        rating = float((cell or "").strip())
+    except ValueError:
+        return None
+    return round(rating * 2) if 0.5 <= rating <= 5 else None
+
+
 def parse_export(raw: bytes) -> list[GoodreadsRow]:
     if len(raw) > MAX_BYTES:
         raise ImportFileError("El archivo es demasiado grande (máximo 5 MB).")
@@ -97,7 +106,6 @@ def parse_export(raw: bytes) -> list[GoodreadsRow]:
             raise ImportFileError(
                 "El archivo tiene más de 5000 libros; es demasiado para importar."
             )
-        rating = _int(record.get("My Rating"))
         rows.append(
             GoodreadsRow(
                 goodreads_id=(record.get("Book Id") or "").strip(),
@@ -108,7 +116,7 @@ def parse_export(raw: bytes) -> list[GoodreadsRow]:
                 year=_int(record.get("Original Publication Year"))
                 or _int(record.get("Year Published")),
                 shelf=(record.get("Exclusive Shelf") or "").strip().lower(),
-                half_stars=rating * 2 if rating and 1 <= rating <= 5 else None,
+                half_stars=_half_stars(record.get("My Rating")),
                 read_on=_day(record.get("Date Read")),
                 added_on=_day(record.get("Date Added")),
                 review=clean_review(record.get("My Review")),
