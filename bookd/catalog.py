@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from bookd.config import get_settings
 from bookd.models import Book
+from bookd.text import fold
 
 COVERS_URL = "https://covers.openlibrary.org/b/id/{cover_id}-M.jpg"
 FIELDS = "key,title,author_name,cover_i,first_publish_year"
@@ -77,6 +78,107 @@ def _to_hit(doc: dict) -> BookHit:
     )
 
 
+GOOGLE_PREFIX = "GB"
+GOOGLE_FIELDS = "items(id,volumeInfo(title,authors,publishedDate,imageLinks/thumbnail))"
+THIN_RESULTS = 5  # fewer hits than this and we also ask the second catalog
+
+
+class GoogleBooksCatalog:
+    """Google Books: much better coverage of Spanish and small-press titles than Open Library."""
+
+    def __init__(self, base_url: str, api_key: str, client: httpx.Client):
+        self.base_url = base_url.rstrip("/")
+        self.api_key = api_key
+        self.client = client
+
+    def _get(self, path: str, **params: str | int) -> dict | None:
+        try:
+            response = self.client.get(
+                f"{self.base_url}{path}", params={"key": self.api_key, **params}
+            )
+            if response.status_code == 404:
+                return None
+            response.raise_for_status()
+            return response.json()
+        except (httpx.HTTPError, ValueError) as exc:
+            raise CatalogUnavailable(str(exc)) from exc
+
+    def _volumes(self, q: str, limit: int) -> list[BookHit]:
+        body = self._get("/volumes", q=q, maxResults=limit, printType="books", fields=GOOGLE_FIELDS)
+        hits = [_google_hit(item) for item in (body or {}).get("items", [])]
+        return [hit for hit in hits if hit]
+
+    def search(self, query: str) -> list[BookHit]:
+        if not query.strip():
+            return []
+        return self._volumes(query.strip(), 20)
+
+    def get(self, open_library_id: str) -> BookHit | None:
+        if not open_library_id.startswith(GOOGLE_PREFIX):
+            return None
+        item = self._get(f"/volumes/{open_library_id[len(GOOGLE_PREFIX) :]}")
+        return _google_hit(item) if item else None
+
+    def by_isbn(self, isbn: str) -> BookHit | None:
+        hits = self._volumes(f"isbn:{isbn}", 1)
+        return hits[0] if hits else None
+
+
+def _google_hit(item: dict) -> BookHit | None:
+    info = item.get("volumeInfo") or {}
+    if not item.get("id") or not info.get("title"):
+        return None
+    authors = info.get("authors") or []
+    cover = (info.get("imageLinks") or {}).get("thumbnail")
+    year = str(info.get("publishedDate") or "")[:4]
+    return BookHit(
+        open_library_id=f"{GOOGLE_PREFIX}{item['id']}",
+        title=info["title"],
+        author=authors[0] if authors else None,
+        cover_url=cover.replace("http://", "https://") if cover else None,
+        year=int(year) if year.isdigit() else None,
+    )
+
+
+def _same_hit(a: BookHit, b: BookHit) -> bool:
+    return fold(a.title) == fold(b.title) and fold(a.author or "") == fold(b.author or "")
+
+
+class CompositeCatalog:
+    """Open Library first; Google Books fills in when it comes back thin or empty."""
+
+    def __init__(self, primary: Catalog, secondary: Catalog):
+        self.primary = primary
+        self.secondary = secondary
+
+    def search(self, query: str) -> list[BookHit]:
+        try:
+            hits = self.primary.search(query)
+            primary_down = False
+        except CatalogUnavailable:
+            hits, primary_down = [], True
+        if len(hits) >= THIN_RESULTS:
+            return hits
+        try:
+            extra = self.secondary.search(query)
+        except CatalogUnavailable:
+            if primary_down:
+                raise
+            return hits
+        return hits + [e for e in extra if not any(_same_hit(e, h) for h in hits)]
+
+    def get(self, open_library_id: str) -> BookHit | None:
+        source = self.secondary if open_library_id.startswith(GOOGLE_PREFIX) else self.primary
+        return source.get(open_library_id)
+
+    def by_isbn(self, isbn: str) -> BookHit | None:
+        try:
+            hit = self.primary.by_isbn(isbn)
+        except CatalogUnavailable:
+            return self.secondary.by_isbn(isbn)  # raises too if Google is also down
+        return hit or self.secondary.by_isbn(isbn)
+
+
 @lru_cache
 def _client() -> httpx.Client:
     return httpx.Client(timeout=5.0, headers={"User-Agent": "Litterato/0.1"})
@@ -88,7 +190,13 @@ def get_catalog() -> Catalog:
         from bookd.testing_catalog import StaticCatalog
 
         return StaticCatalog()
-    return OpenLibraryCatalog(settings.open_library_base_url, _client())
+    open_library = OpenLibraryCatalog(settings.open_library_base_url, _client())
+    if not settings.google_books_api_key:
+        return open_library
+    google = GoogleBooksCatalog(
+        settings.google_books_base_url, settings.google_books_api_key, _client()
+    )
+    return CompositeCatalog(open_library, google)
 
 
 def save_book(db: Session, hit: BookHit) -> Book:

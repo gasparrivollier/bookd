@@ -16,6 +16,8 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     base_url: str = "http://localhost:8000"
     open_library_base_url: str = "https://openlibrary.org"
+    google_books_api_key: str = ""
+    google_books_base_url: str = "https://www.googleapis.com/books/v1"
 
     @model_validator(mode="after")
     def _production_guard(self) -> "Settings":

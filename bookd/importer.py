@@ -1,6 +1,7 @@
 """Importing a Goodreads library: matching rows to the catalog and running the job."""
 
 import hashlib
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -30,10 +31,25 @@ def _retry(call, retry_pause: float):
             time.sleep(retry_pause)
 
 
+def core_title(title: str) -> str:
+    """The title without editions, subtitles or '... y otros cuentos' tails.
+
+    'Tierra y Mar. Una reflexión...' -> 'Tierra y Mar'; 'Casa tomada [Cuento]' -> 'Casa tomada'.
+    """
+    text = re.sub(r"\s*[\[(][^\])]*[\])]", "", title)
+    head = re.split(r"\s*(?::|\||\.\s|\s[-–—]\s)", text)[0]
+    head = re.sub(r"[,]?\s+(?:and other|y otros|et autres)\s+\w+$", "", head, flags=re.I)
+    head = head.strip()
+    return head if len(head) >= 4 else search_title(title)
+
+
+def _title_key(title: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", fold(core_title(title)))
+
+
 def _same_book(row: GoodreadsRow, hit: BookHit) -> bool:
-    """Same title (ignoring accents, case, subtitles) and a shared author surname."""
-    wanted = fold(search_title(row.title))
-    if wanted != fold(search_title(hit.title)):
+    """Same core title (ignoring accents, punctuation, subtitles) and a shared author surname."""
+    if _title_key(row.title) != _title_key(hit.title):
         return False
     if row.author and hit.author:
         return fold(row.author.split()[-1]) in fold(hit.author)
@@ -48,7 +64,11 @@ def match_row(catalog: Catalog, row: GoodreadsRow, retry_pause: float = 0.5) -> 
             if hit:
                 return hit
     title = search_title(row.title)
-    for query in (title, f"{title} {row.author}" if row.author else None):
+    core = core_title(row.title)
+    queries = [title, f"{title} {row.author}" if row.author else None]
+    if core != title:
+        queries += [core, f"{core} {row.author}" if row.author else None]
+    for query in queries:
         if not query:
             continue
         hits = _retry(lambda query=query: catalog.search(query), retry_pause) or []
