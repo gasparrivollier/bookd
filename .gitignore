@@ -1,0 +1,10 @@
+.superpowers/
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.pyc
+.env
+node_modules/
+test-results/
+playwright-report/

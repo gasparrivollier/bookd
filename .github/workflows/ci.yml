@@ -1,0 +1,38 @@
+name: CI
+
+# One run per change: pull requests and pushes to main only (a branch push with an open PR would run it twice).
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: bookd
+          POSTGRES_PASSWORD: bookd
+          POSTGRES_DB: bookd
+        ports: ["5433:5432"]
+        options: >-
+          --health-cmd "pg_isready -U bookd" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv sync
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest -q

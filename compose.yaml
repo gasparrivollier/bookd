@@ -1,0 +1,14 @@
+# Local development: Postgres only. The app runs with `uv run uvicorn bookd.main:create_app --factory --reload`.
+services:
+  postgres:
+    image: docker.io/library/postgres:17
+    environment:
+      POSTGRES_USER: bookd
+      POSTGRES_PASSWORD: bookd
+      POSTGRES_DB: bookd
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+volumes:
+  pgdata:
