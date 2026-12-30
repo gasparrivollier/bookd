@@ -1,0 +1,25 @@
+{# The review sheet. Expects book, entry (maybe None), sheet_action, sheet_close, read_date, today, reread_mode, has_prior.
+   It swaps <main> in place, so opening, closing and saving never add a stop to the back button. #}
+{% from "_icons.html" import icon %}
+<div class="dim"></div>
+<form class="sheet" method="post" action="{{ sheet_action }}" aria-label="Reseña de {{ book.title }}"
+      hx-post="{{ sheet_action }}" hx-target="main" hx-select="main" hx-swap="outerHTML">
+  <div class="grab"></div>
+  <a class="close" href="{{ sheet_close }}" aria-label="Cerrar"
+     hx-get="{{ sheet_close }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Cerrar</a>
+  <span class="title">{{ book.title }}</span>
+  <div class="muted">Marcado como leído</div>
+  <div class="sec">Tu puntuación</div>
+  {% with entry=(None if reread_mode else entry) %}{% include "_rating.html" %}{% endwith %}
+  <label class="heart-toggle"><input type="checkbox" name="favorito" value="1"{% if entry and entry.favorite %} checked{% endif %}>
+    <span class="hearts">{{ icon("heart") }}{{ icon("heart", fill=True) }}</span> Favorito</label>
+  <div class="sec">Terminé el</div>
+  {% include "_date_select.html" %}
+  {% if has_prior or reread_mode %}
+  <label class="switch-row"><span>{{ icon("arrows-clockwise") }} Es una relectura</span>
+    <input type="checkbox" name="relectura" value="1"{% if reread_mode %} checked{% endif %}></label>
+  {% endif %}
+  <div class="sec"><label for="texto">Reseña (opcional)</label></div>
+  <textarea id="texto" name="texto" maxlength="5000" placeholder="¿Qué te pareció?">{{ "" if reread_mode else ((entry.review if entry else "") or "") }}</textarea>
+  <button class="primary full">Guardar</button>
+</form>

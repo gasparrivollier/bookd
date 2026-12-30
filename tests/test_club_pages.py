@@ -123,16 +123,17 @@ def test_history_lists_past_books(client, db, ana, catalog):
     assert "Ya leídos" in page and "Rayuela" in page
 
 
-def test_club_review_form_uses_half_star_radios_and_keeps_saved_values(client, db, ana):
+def test_club_review_sheet_uses_half_star_radios_and_keeps_saved_values(client, db, ana):
     club = create_club(db, ana, "Jueves")
     set_current_book(db, ana, club, save_book(db, RAYUELA))
-    page = client.get(f"/club/{club.id}").text
+    sheet = client.get(f"/club/{club.id}?resenar=1").text
     for n in range(1, 11):
-        assert f'name="half_stars" value="{n}"' in page
-    assert "<select" not in page
+        assert f'name="half_stars" value="{n}"' in sheet
     client.post(f"/club/{club.id}/resena", data={"half_stars": "7", "texto": "Mmm"})
     page = client.get(f"/club/{club.id}").text
-    assert 'name="half_stars" value="7" checked' in page and "Mmm" in page
+    assert "Mmm" in page and "Editar mi reseña" in page
+    sheet = client.get(f"/club/{club.id}?resenar=1").text
+    assert 'name="half_stars" value="7" checked' in sheet and "Mmm" in sheet
 
 
 def test_club_list_empty_state_offers_create_form(client, ana):
