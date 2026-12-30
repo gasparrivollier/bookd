@@ -1,4 +1,7 @@
-"""Drop and recreate the end-to-end database, then migrate it. Usage: python scripts/reset_e2e_db.py <database_url>"""
+"""Drop and recreate the end-to-end database, then migrate it.
+
+Usage: python scripts/reset_e2e_db.py <database_url>
+"""
 
 import subprocess
 import sys
