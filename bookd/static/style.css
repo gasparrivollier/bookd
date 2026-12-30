@@ -241,3 +241,7 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .heart-toggle input:focus-visible + .hearts { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 6px; }
 .fav-mark { color: #D8453B; display: inline-block; vertical-align: -3px; }
 .fav-mark .ic { width: 18px; height: 18px; }
+.fav-inline { color: #FF6B5E; margin-left: 5px; white-space: nowrap; }
+.fav-inline .ic { width: 12px; height: 12px; vertical-align: -1px; }
+.card .fav-inline { color: #D8453B; }
+.card .fav-inline .ic { width: 15px; height: 15px; vertical-align: -2px; }

@@ -89,9 +89,11 @@
   <a class="tile" href="/libro/{{ e.book.open_library_id }}">
     {% if e.book.cover_url %}<img class="cover" src="{{ e.book.cover_url }}" alt="{{ e.book.title }}" loading="lazy">
     {% else %}<div class="cover placeholder">{{ e.book.title }}</div>{% endif %}
-    {% if view.sort == "general" and general.get(e.book_id) %}<span class="rate general" title="Rating general (usuarios)">★ {{ (general[e.book_id] / 2) | avg_stars }} ({{ general_n[e.book_id] }})</span>
-    {% elif estado == "read" and e.half_stars %}<span class="rate" title="{{ e.half_stars | stars }}">{{ e.half_stars | stars }}</span>{% endif %}
-    {% if e.favorite %}<span class="fav-badge" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}
+    {% set general_bar = view.sort == "general" and general.get(e.book_id) %}
+    {% set rate_bar = estado == "read" and not general_bar and (e.half_stars or e.favorite) %}
+    {% if general_bar %}<span class="rate general" title="Rating general (usuarios)">★ {{ (general[e.book_id] / 2) | avg_stars }} ({{ general_n[e.book_id] }})</span>
+    {% elif rate_bar %}<span class="rate" title="{{ e.half_stars | stars }}">{{ e.half_stars | stars }}{% if e.favorite %}<span class="fav-inline" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}</span>{% endif %}
+    {% if e.favorite and not rate_bar %}<span class="fav-badge" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}
   </a>
   {% endfor %}
 </div>

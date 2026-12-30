@@ -222,7 +222,7 @@ test('back button, heart next to the stars, and general rating with the number o
   await eva.getByRole('link', { name: 'Cerrar' }).click();
   await eva.getByRole('link', { name: /Perfil/ }).click();
   await eva.getByRole('link', { name: 'Leídos' }).click();
-  await expect(eva.locator('.tile .fav-badge')).toHaveCount(1);
+  await expect(eva.locator('.tile .rate .fav-inline')).toHaveCount(1);
   // The controls are two collapsed menus; the badge counts active filters.
   await expect(eva.locator('.pop').first()).toBeHidden();
   await eva.locator('summary', { hasText: 'Filtrar' }).click();

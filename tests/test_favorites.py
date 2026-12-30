@@ -107,7 +107,7 @@ def test_profile_tile_shows_heart_and_filter_keeps_only_favorites(client, db, an
     db.query(ShelfEntry).filter_by(user_id=ana.id, book_id=a.id).one().favorite = True
     db.flush()
     html = client.get("/perfil", params={"estado": "read"}).text
-    assert len(re.findall(r'class="fav-badge"', html)) == 1
+    assert len(re.findall(r'class="fav-inline"', html)) == 1 and "fav-badge" not in html
     only = client.get("/perfil", params={"estado": "read", "favoritos": "1"}).text
     assert "Rayuela" in only and "Pedro Páramo" not in only
     assert "1 de 2" in only
@@ -126,3 +126,54 @@ def test_avg_stars_rounds_half_up_to_one_decimal():
     from bookd.templating import avg_stars
 
     assert [avg_stars(v) for v in (4.25, 4.0, 3.74, None)] == ["4.3", "4.0", "3.7", ""]
+
+
+def heart(db, user, book):
+    db.query(ShelfEntry).filter_by(user_id=user.id, book_id=book.id).one().favorite = True
+    db.flush()
+
+
+def test_read_tile_puts_the_heart_to_the_right_of_the_stars(client, db, ana):
+    book = save_book(db, HIT)
+    read(db, ana, book, 9)
+    heart(db, ana, book)
+    html = client.get("/perfil", params={"estado": "read"}).text
+    bar = re.search(r'<span class="rate"[^>]*>(.*?)</span>\s*</span>', html, re.S)
+    assert bar and "★★★★½" in bar.group(1)
+    assert bar.group(1).index("★★★★½") < bar.group(1).index("fav-inline")
+
+
+def test_unrated_favorite_still_shows_in_the_bar(client, db, ana):
+    book = save_book(db, HIT)
+    read(db, ana, book)
+    heart(db, ana, book)
+    html = client.get("/perfil", params={"estado": "read"}).text
+    assert 'class="fav-inline"' in html
+
+
+def test_other_tabs_keep_the_corner_heart(client, db, ana):
+    book = save_book(db, HIT)
+    set_state(db, ana, book, "want")
+    heart(db, ana, book)
+    html = client.get("/perfil", params={"estado": "want"}).text
+    assert 'class="fav-badge"' in html and "fav-inline" not in html
+
+
+def test_corner_heart_shows_when_the_bar_shows_the_general_rating(client, db, ana):
+    book = save_book(db, HIT)
+    read(db, ana, book, 9)
+    heart(db, ana, book)
+    html = client.get("/perfil", params={"estado": "read", "orden": "general"}).text
+    assert 'class="fav-badge"' in html and "fav-inline" not in html
+
+
+def test_followed_reviews_show_the_heart_after_the_stars(client, db, ana):
+    from bookd.social import follow
+
+    book = save_book(db, HIT)
+    leo = upsert_google_user(db, "s2", "leo@example.com", "Leo")
+    read(db, leo, book, 8)
+    heart(db, leo, book)
+    follow(db, ana, leo)
+    html = client.get("/libro/OL1W").text
+    assert html.index("★★★★") < html.index("fav-inline")
