@@ -1,0 +1,5 @@
+# Bookd's site file for the shared edge Caddy (repo "edge", installed as ~/edge/sites/bookd.caddy).
+# deploy.sh substitutes the domain placeholder below with DOMAIN from .env. TLS ends at the edge.
+@DOMAIN@, www.@DOMAIN@ {
+	reverse_proxy bookd-web:8000
+}

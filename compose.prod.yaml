@@ -1,0 +1,51 @@
+name: bookd
+
+services:
+  app:
+    image: ${IMAGE_REPO:?set IMAGE_REPO}/bookd:${TAG:?set TAG}
+    restart: unless-stopped
+    logging:
+      driver: local
+    environment:
+      APP_ENV: production # fixed: a stray APP_ENV in .env must not switch the production guard off
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-bookd}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-bookd}
+      SESSION_SECRET: ${SESSION_SECRET:?set SESSION_SECRET}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?set GOOGLE_CLIENT_ID}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?set GOOGLE_CLIENT_SECRET}
+      BASE_URL: https://${DOMAIN:?set DOMAIN}
+    # No published ports: the shared edge Caddy owns 80/443 and the certificates, and reaches this
+    # container as bookd-web:8000 over the external "edge" network.
+    networks:
+      default:
+      edge:
+        aliases:
+          - bookd-web
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: docker.io/library/postgres:17.6
+    restart: unless-stopped
+    logging:
+      driver: local
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-bookd}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-bookd}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-bookd} -d ${POSTGRES_DB:-bookd}"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  pgdata:
+
+networks:
+  edge:
+    # Created once on the VPS (docker network create edge); shared with the edge Caddy and other apps.
+    external: true
+    name: edge

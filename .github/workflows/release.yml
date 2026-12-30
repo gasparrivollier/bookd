@@ -1,0 +1,91 @@
+name: Release
+
+# Tag vX.Y.Z: run CI, build the image, deploy it to the VPS. Run by hand with rollback_sha to redeploy a
+# commit that was already built (no build, no CI).
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      rollback_sha:
+        description: "Deploy this already-built commit SHA without building (rollback)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # Do not upload BuildKit build records as artifacts (they count against artifact storage).
+  DOCKER_BUILD_RECORD_UPLOAD: "false"
+
+jobs:
+  ci:
+    if: ${{ inputs.rollback_sha == '' }}
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    needs: ci
+    if: ${{ inputs.rollback_sha == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Image name
+        run: echo "IMAGE_REPO=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ env.IMAGE_REPO }}/bookd:${{ github.sha }}
+
+  deploy:
+    needs: [ci, build]
+    # Only after a successful build, or alone for a rollback (ci and build are skipped then).
+    # A failed ci also skips build, so "skipped" alone must never be enough to deploy.
+    if: ${{ !cancelled() && (needs.build.result == 'success' || inputs.rollback_sha != '') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: production
+    env:
+      ROLLBACK_SHA: ${{ inputs.rollback_sha }}
+      DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+      DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+      DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+      DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # A rollback must ship the rolled-back commit's compose.prod.yaml and deploy.sh.
+          ref: ${{ inputs.rollback_sha || github.sha }}
+      - name: Which tag
+        run: |
+          TAG="${ROLLBACK_SHA:-$GITHUB_SHA}"
+          [[ "$TAG" =~ ^[0-9a-f]{40}$ ]] || { echo "not a full commit SHA: $TAG" >&2; exit 1; }
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+      - name: SSH setup
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+      - name: Copy compose file, deploy script and edge site file
+        run: |
+          scp -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes \
+            compose.prod.yaml deploy/deploy.sh deploy/edge/bookd.caddy "$DEPLOY_USER@$DEPLOY_HOST:bookd/"
+      - name: Deploy
+        run: |
+          ssh -i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes "$DEPLOY_USER@$DEPLOY_HOST" \
+            "cd bookd && chmod +x deploy.sh && ./deploy.sh '$TAG'"
