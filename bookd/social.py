@@ -1,7 +1,11 @@
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Literal
+
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from bookd.models import Follow, User
+from bookd.models import Book, Follow, ShelfEntry, User
 from bookd.text import fold
 
 
@@ -45,3 +49,34 @@ def search_people(db: Session, query: str, limit: int = 20) -> list[User]:
         .limit(limit)
     )
     return list(db.scalars(stmt))
+
+
+@dataclass(frozen=True)
+class FeedItem:
+    user: User
+    book: Book
+    kind: Literal["finished", "want"]
+    half_stars: int | None
+    at: datetime
+
+
+def feed(db: Session, user: User, limit: int = 30) -> list[FeedItem]:
+    """News from people `user` follows: finished books and books added to want to read."""
+    items: list[FeedItem] = []
+    for state, kind in (("read", "finished"), ("want", "want")):
+        when = func.coalesce(
+            ShelfEntry.read_at if state == "read" else ShelfEntry.want_at, ShelfEntry.updated_at
+        )
+        rows = db.execute(
+            select(ShelfEntry, when)
+            .join(Follow, Follow.followee_id == ShelfEntry.user_id)
+            .where(Follow.follower_id == user.id, ShelfEntry.state == state)
+            .order_by(when.desc())
+            .limit(limit)
+        )
+        items += [
+            FeedItem(e.user, e.book, kind, e.half_stars if kind == "finished" else None, at)
+            for e, at in rows
+        ]
+    items.sort(key=lambda item: item.at, reverse=True)
+    return items[:limit]

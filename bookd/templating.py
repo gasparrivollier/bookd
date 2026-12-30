@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -12,5 +13,20 @@ def stars(half_stars: int | None) -> str:
     return "★" * (half_stars // 2) + ("½" if half_stars % 2 else "")
 
 
+def ago(moment: datetime) -> str:
+    """'hace 2 h', 'ayer', ... in Spanish."""
+    seconds = (datetime.now(UTC) - moment).total_seconds()
+    if seconds < 60:
+        return "ahora"
+    if seconds < 3600:
+        return f"hace {int(seconds // 60)} min"
+    if seconds < 86400:
+        return f"hace {int(seconds // 3600)} h"
+    if seconds < 2 * 86400:
+        return "ayer"
+    return f"hace {int(seconds // 86400)} d"
+
+
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.filters["stars"] = stars
+templates.env.filters["ago"] = ago
