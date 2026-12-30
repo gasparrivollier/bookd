@@ -257,3 +257,22 @@ progress { width: 100%; height: 10px; accent-color: var(--accent); }
 .handle { color: var(--muted); font-size: .9rem; margin: -4px 0 10px; }
 .handle a { color: var(--accent); }
 .row .handle { margin: 0 0 0 8px; }
+
+/* Reading diary */
+.tabs { overflow-x: auto; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabs a { white-space: nowrap; }
+.diary-month { margin: 22px 0 6px; font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.diary { list-style: none; margin: 0; padding: 0; }
+.diary-row { display: flex; align-items: center; gap: 12px; padding: 8px 0; color: var(--ink); text-decoration: none; }
+.diary-row .day { flex: none; width: 28px; text-align: center; font: 600 1.15rem "Newsreader", Georgia, serif; color: var(--muted); }
+.diary-row .cover { flex: none; width: 44px; height: 66px; object-fit: cover; border-radius: 4px; }
+.diary-row .cover.placeholder { display: block; background: var(--line); }
+.diary-row .info { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.diary-row .title { font-weight: 600; line-height: 1.25; }
+.diary-row .muted { font-size: .88rem; }
+.diary-row .meta { display: flex; align-items: center; gap: 8px; font-size: .9rem; }
+.diary-row .stars { color: var(--star); letter-spacing: 1px; }
+.diary-row .reread { display: inline-flex; align-items: center; gap: 3px; font-size: .75rem; color: var(--muted); }
+.diary-row .reread .ic { width: 13px; height: 13px; }
+.diary-row .fav-inline { margin: 0; }

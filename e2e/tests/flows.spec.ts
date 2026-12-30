@@ -278,3 +278,21 @@ test('usernames: pick one, get found by @user, and an invalid one is refused', a
   await seeker.getByRole('link', { name: 'Mia', exact: true }).click();
   await expect(seeker).toHaveURL(new RegExp(`/u/mia_${run}$`));
 });
+
+test('Diario tab: reads grouped by month with day, cover row and stars', async ({ browser }) => {
+  const ines = await signIn(browser, 'Olga');
+  await openBook(ines, 'rayuela', 'Rayuela');
+  await ines.getByRole('button', { name: 'Leído' }).click();
+  await ines.locator('label[for="hs9"]').click();
+  await ines.getByRole('button', { name: 'Guardar' }).click();
+  await ines.getByRole('link', { name: /Perfil/ }).click();
+  await ines.getByRole('link', { name: 'Diario' }).click();
+  await expect(ines).toHaveURL(/estado=diario/);
+  await expect(ines.locator('.diary-month')).toHaveCount(1);
+  const row = ines.locator('.diary-row').first();
+  await expect(row).toContainText('Rayuela');
+  await expect(row).toContainText('★★★★½');
+  await expect(row.locator('.day')).toHaveText(/^\d{1,2}$/);
+  await row.click();
+  await expect(ines.getByRole('heading', { name: 'Rayuela' })).toBeVisible();
+});
