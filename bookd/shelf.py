@@ -1,9 +1,9 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime, time
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from bookd.models import SHELF_STATES, Book, ShelfEntry, User
+from bookd.models import SHELF_STATES, Book, PastRead, ShelfEntry, User
 
 MAX_REVIEW_CHARS = 5000
 
@@ -41,7 +41,11 @@ def set_review(
     half_stars: int | None,
     text: str | None,
     club_id: int | None = None,
+    *,
+    reread: bool = False,
+    finished_on: date | None = None,
 ) -> ShelfEntry:
+    """Rate/review the latest read. With `reread`, the current read is archived first."""
     entry = _get_entry(db, user, book)
     if entry is None or entry.state != "read":
         raise ValueError("only a book marked as read can be rated or reviewed")
@@ -50,11 +54,23 @@ def set_review(
     cleaned = (text or "").strip()
     if len(cleaned) > MAX_REVIEW_CHARS:
         raise ValueError("review is too long")
+    if finished_on is not None and finished_on > datetime.now(UTC).date():
+        raise ValueError("finish date is in the future")
+    if reread:
+        if entry.read_at is not None:
+            entry.past_reads.append(
+                PastRead(read_at=entry.read_at, half_stars=entry.half_stars, review=entry.review)
+            )
+        entry.read_at = datetime.now(UTC)
+        entry.club_id = None
     entry.half_stars = half_stars
     entry.review = cleaned or None
+    if finished_on is not None:
+        entry.read_at = datetime.combine(finished_on, time(12), tzinfo=UTC)
     if club_id is not None:
         entry.club_id = club_id
     db.flush()
+    db.expire(entry, ["past_reads"])
     return entry
 
 
