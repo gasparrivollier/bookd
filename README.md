@@ -18,3 +18,9 @@ uv run ruff check . && uv run ruff format --check .
 ```
 
 End-to-end tests: `cd e2e && npm ci && npx playwright install chromium && npm test` (needs the Postgres above).
+
+## License
+
+The code is free software under the [MIT License](LICENSE): you can run it on your own server, change it and reuse it. See `docs/deployment.md` to host your own copy.
+
+The name "Litterato", its logo and the `litterato.com` domain are not covered by the license: please use your own name and logo for your own deployment.

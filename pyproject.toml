@@ -1,6 +1,7 @@
 [project]
 name = "bookd"
 version = "0.1.0"
+license = "MIT"
 description = "Letterboxd-style web app for books"
 requires-python = ">=3.13,<3.14"
 dependencies = [
