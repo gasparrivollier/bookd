@@ -1,17 +1,18 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
 
 from bookd.auth import get_oauth, upsert_google_user
 from bookd.config import get_settings
 from bookd.db import get_db
+from bookd.templating import templates
 
 router = APIRouter()
 
 
-@router.get("/ingresar", response_class=HTMLResponse)
-def login_page() -> str:
-    return '<a href="/auth/google">Ingresar con Google</a>'
+@router.get("/ingresar")
+def login_page(request: Request):
+    return templates.TemplateResponse(request, "login.html", {})
 
 
 @router.get("/auth/google")
