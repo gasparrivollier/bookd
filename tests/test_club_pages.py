@@ -132,7 +132,10 @@ def test_admin_designates_with_proposer_member_reviews_and_progress_updates(
     leo = upsert_google_user(db, "s2", "leo@example.com", "Leo")
     join_club(db, leo, club.invite_token)
     search = client.get(f"/club/{club.id}", params={"hoja": "designar", "q": "rayuela"}).text
-    assert "Rayuela" in search and 'name="ol_id"' in search and 'name="propuesto_por"' in search
+    assert "Rayuela" in search and "elegido=OL1W" in search
+    assert 'name="propuesto_por"' not in search  # first pick the book, then who proposed it
+    chosen = client.get(f"/club/{club.id}", params={"hoja": "designar", "elegido": "OL1W"}).text
+    assert chosen.count('name="propuesto_por"') == 1 and 'name="ol_id" value="OL1W"' in chosen
     response = client.post(
         f"/club/{club.id}/designar",
         data={"ol_id": "OL1W", "propuesto_por": str(leo.id)},
@@ -141,7 +144,7 @@ def test_admin_designates_with_proposer_member_reviews_and_progress_updates(
     assert response.status_code == 303
     page = client.get(f"/club/{club.id}").text
     assert "Rayuela" in page and "0 de 2 reseñas" in page
-    assert "Propuesto por Leo" in page and "Designado por Ana" in page
+    assert "Propuesto por Leo" in page and "Designado por" not in page
     cb = db.scalar(select(ClubBook).where(ClubBook.club_id == club.id))
     client.post(
         f"/club/{club.id}/libro/{cb.id}/resena", data={"half_stars": "9", "texto": "<b>Genial</b>"}
@@ -190,7 +193,7 @@ def test_historial_lists_books_with_exact_average_and_tags(client, db, ana):
     designate_book(db, ana, club, save_book(db, BookHit("OL2W", "Pedro Páramo", None, None, None)))
     page = client.get(f"/club/{club.id}?vista=historial").text
     assert "4.25" in page and "(2)" in page and "cargado a mano" in page and "Marzo 2025" in page
-    assert "Propuso Leo" in page and "Sin puntajes" in page
+    assert "Propuso Leo" in page and "Sin puntajes" in page and "Designó" not in page
     assert page.index("Pedro Páramo") < page.index("Rayuela") < page.index("Dune")
     assert "Ya reseñaste" in page  # Rayuela, scored on Ana's behalf
     assert f"libro={old.id}" in page and "Falta tu reseña" in page  # Dune
@@ -239,7 +242,9 @@ def test_admin_adds_a_book_already_read_with_scores(client, db, ana, catalog):
     club = create_club(db, ana, "Jueves")
     leo = upsert_google_user(db, "s2", "leo@example.com", "Leo")
     join_club(db, leo, club.invite_token)
-    sheet = client.get(f"/club/{club.id}?vista=historial&hoja=agregar&q=rayuela").text
+    found = client.get(f"/club/{club.id}?vista=historial&hoja=agregar&q=rayuela").text
+    assert "elegido=OL1W" in found and 'name="puntaje_' not in found
+    sheet = client.get(f"/club/{club.id}?vista=historial&hoja=agregar&elegido=OL1W").text
     assert f'name="puntaje_{ana.id}"' in sheet and f'name="puntaje_{leo.id}"' in sheet
     assert 'name="mes"' in sheet and 'name="anio"' in sheet
     response = client.post(

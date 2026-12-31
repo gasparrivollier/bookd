@@ -335,3 +335,4 @@ button.danger { color: #c0392b; }
 .club-tabs { gap: 0; }
 .club-tabs a { flex: 1; text-align: center; padding: 10px 4px; font-size: .92rem; }
 .date-select.two { grid-template-columns: 2fr 1fr; }
+.sheet a.pick { display: block; text-decoration: none; color: var(--ink); }

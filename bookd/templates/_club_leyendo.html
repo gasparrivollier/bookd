@@ -5,7 +5,7 @@
   <div>
     <a class="title" href="/libro/{{ current.book.open_library_id }}">{{ current.book.title }}</a>
     <div class="muted">{{ current.book.author or "Autor desconocido" }}</div>
-    <div class="muted">{% if current.proposed_by %}Propuesto por {{ current.proposed_by.first_name }}{% endif %}{% if current.proposed_by and current.chosen_by %} · {% endif %}{% if current.chosen_by %}Designado por {{ current.chosen_by.first_name }}{% endif %}</div>
+    <div class="muted">{% if current.proposed_by %}Propuesto por {{ current.proposed_by.first_name }}{% endif %}</div>
     <p><strong>{{ reviewed }} de {{ total }} reseñas</strong></p>
   </div>
 </div>

@@ -73,6 +73,7 @@ test('club: admin creates, member joins by link, both review, progress shows 2 d
   await admin.getByRole('link', { name: 'Designar el siguiente libro' }).click();
   await admin.getByPlaceholder('Buscá el libro').fill('cien');
   await admin.keyboard.press('Enter');
+  await admin.getByRole('link', { name: /Cien años de soledad/ }).click();
   await admin.getByRole('button', { name: 'Designar', exact: true }).click();
   await expect(admin.getByText('0 de 1 reseñas')).toBeVisible();
   await admin.getByRole('link', { name: 'Miembros' }).click();
@@ -372,6 +373,7 @@ test('club review uses the same sheet: finish date in Spanish order, heart, and 
   await admin.getByRole('link', { name: 'Designar el siguiente libro' }).click();
   await admin.getByPlaceholder('Buscá el libro').fill('cien');
   await admin.keyboard.press('Enter');
+  await admin.getByRole('link', { name: /Cien años de soledad/ }).click();
   await admin.getByRole('button', { name: 'Designar', exact: true }).click();
   const clubUrl = admin.url();
   await admin.getByRole('link', { name: 'Escribir mi reseña' }).click();
@@ -417,6 +419,7 @@ test('club: a second admin, history with scores, a late review and leaving', asy
   await friend.getByRole('link', { name: '+ Agregar un libro ya leído' }).click();
   await friend.getByPlaceholder('Buscá el libro').fill('rayuela');
   await friend.keyboard.press('Enter');
+  await friend.getByRole('link', { name: /Rayuela/ }).click();
   await friend.getByLabel(/Puntaje de Hugo/).selectOption('9');
   await friend.getByLabel(/Puntaje de Iris/).selectOption('8');
   await friend.getByRole('button', { name: 'Agregar al historial' }).click();
@@ -453,6 +456,7 @@ test('a refused action inside a sheet shows the error page instead of doing noth
   await ana.getByRole('link', { name: 'Designar el siguiente libro' }).click();
   await ana.getByPlaceholder('Buscá el libro').fill('cien');
   await ana.keyboard.press('Enter');
+  await ana.getByRole('link', { name: /Cien años de soledad/ }).click();
   await ana.route('**/designar', (route) => route.fulfill({
     status: 503, contentType: 'text/html',
     body: '<!doctype html><html><body><main><h1>No pudimos cargar el libro ahora</h1></main></body></html>',

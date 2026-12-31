@@ -246,6 +246,17 @@ def test_designating_records_designer_and_proposer_and_closes_the_previous(db, a
     assert first.finished_at is not None and current_book(db, club).id == second.id
 
 
+def test_the_open_book_is_always_first_even_if_a_closed_one_has_a_later_date(db, admin, club):
+    from datetime import UTC, datetime, timedelta
+
+    first = designate_book(db, admin, club, save_book(db, RAYUELA))
+    second = designate_book(db, admin, club, save_book(db, PARAMO))
+    first.finished_at = datetime.now(UTC) + timedelta(hours=1)  # clock skew on the closing stamp
+    second.started_at = datetime.now(UTC)
+    db.flush()
+    assert [b.id for b in club_books(db, club)] == [second.id, first.id]
+
+
 def test_designating_the_open_book_again_does_not_open_a_new_window(db, admin, club):
     book = save_book(db, RAYUELA)
     first = designate_book(db, admin, club, book)

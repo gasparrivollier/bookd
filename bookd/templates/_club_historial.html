@@ -7,7 +7,7 @@
   <div class="grow">
     <a class="title" href="/libro/{{ row.cb.book.open_library_id }}">{{ row.cb.book.title }}</a>
     <div class="muted">{{ row.cb.book.author or "Autor desconocido" }}</div>
-    <div class="muted">{% if row.cb.proposed_by %}Propuso {{ row.cb.proposed_by.first_name }}{% endif %}{% if row.cb.proposed_by and row.cb.chosen_by %} · {% endif %}{% if row.cb.chosen_by %}Designó {{ row.cb.chosen_by.first_name }}{% endif %}{% if row.cb.proposed_by or row.cb.chosen_by %} · {% endif %}{{ row.when }}</div>
+    <div class="muted">{% if row.cb.proposed_by %}Propuso {{ row.cb.proposed_by.first_name }} · {% endif %}{{ row.when }}</div>
     <div>{% if row.average is not none %}<span class="avg">★ {{ row.average | avg_stars }}</span> <span class="muted">({{ row.raters }})</span>{% else %}<span class="muted">Sin puntajes</span>{% endif %}</div>
     <div class="tags">
       {% if row.open %}<span class="tag">Leyendo</span>{% endif %}
