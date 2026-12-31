@@ -4,7 +4,7 @@ import pytest
 from sqlalchemy import select
 
 from bookd.catalog import BookHit, save_book
-from bookd.clubs import create_club, set_current_book
+from bookd.clubs import create_club, designate_book
 from bookd.models import Book, ShelfEntry, User
 from bookd.shelf import set_review, set_state
 
@@ -20,7 +20,7 @@ def ana(client, db):
 @pytest.fixture
 def club(db, ana):
     club = create_club(db, ana, "Jueves")
-    set_current_book(db, ana, club, save_book(db, HIT))
+    designate_book(db, ana, club, save_book(db, HIT))
     db.commit()
     return club
 

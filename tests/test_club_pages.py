@@ -3,7 +3,7 @@ from sqlalchemy import func, select
 
 from bookd.auth import upsert_google_user
 from bookd.catalog import BookHit, save_book
-from bookd.clubs import create_club, join_club, set_current_book
+from bookd.clubs import create_club, designate_book, join_club
 from bookd.models import ClubMember, User
 
 RAYUELA = BookHit("OL1W", "Rayuela", "Julio Cortázar", None, 1963)
@@ -115,17 +115,15 @@ def test_club_review_without_book_is_400(client, db, ana):
 
 def test_history_lists_past_books(client, db, ana, catalog):
     club = create_club(db, ana, "Jueves")
-    set_current_book(db, ana, club, save_book(db, RAYUELA))
-    set_current_book(
-        db, ana, club, save_book(db, BookHit("OL2W", "Pedro Páramo", None, None, None))
-    )
+    designate_book(db, ana, club, save_book(db, RAYUELA))
+    designate_book(db, ana, club, save_book(db, BookHit("OL2W", "Pedro Páramo", None, None, None)))
     page = client.get(f"/club/{club.id}").text
     assert "Ya leídos" in page and "Rayuela" in page
 
 
 def test_club_review_sheet_uses_half_star_radios_and_keeps_saved_values(client, db, ana):
     club = create_club(db, ana, "Jueves")
-    set_current_book(db, ana, club, save_book(db, RAYUELA))
+    designate_book(db, ana, club, save_book(db, RAYUELA))
     sheet = client.get(f"/club/{club.id}?resenar=1").text
     for n in range(1, 11):
         assert f'name="half_stars" value="{n}"' in sheet
@@ -143,5 +141,5 @@ def test_club_list_empty_state_offers_create_form(client, ana):
 
 def test_club_page_shows_current_book_header(client, db, ana):
     club = create_club(db, ana, "Jueves")
-    set_current_book(db, ana, club, save_book(db, RAYUELA))
+    designate_book(db, ana, club, save_book(db, RAYUELA))
     assert "Leyendo ahora" in client.get(f"/club/{club.id}").text

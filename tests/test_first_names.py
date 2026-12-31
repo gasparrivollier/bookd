@@ -2,7 +2,7 @@ from sqlalchemy import select
 
 from bookd.auth import upsert_google_user
 from bookd.catalog import BookHit, save_book
-from bookd.clubs import create_club, join_club, set_current_book
+from bookd.clubs import create_club, designate_book, join_club
 from bookd.models import User
 from bookd.shelf import set_review, set_state
 from bookd.social import follow
@@ -52,7 +52,7 @@ def test_club_pages_show_first_name_only(client, db):
     club = create_club(db, ana, "Jueves")
     leo = upsert_google_user(db, "s-fn3", "leo3@example.com", "Leo Pérez")
     join_club(db, leo, club.invite_token)
-    set_current_book(db, ana, club, save_book(db, BOOK))
+    designate_book(db, ana, club, save_book(db, BOOK))
     set_state(db, leo, save_book(db, BOOK), "read")
     set_review(db, leo, save_book(db, BOOK), 8, "ok", club_id=club.id)
     html = client.get(f"/club/{club.id}").text

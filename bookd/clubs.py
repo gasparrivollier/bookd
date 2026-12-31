@@ -4,7 +4,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from bookd.models import Book, Club, ClubBook, ClubMember, ShelfEntry, User
+from bookd.models import Book, Club, ClubBook, ClubMember, ClubReview, ShelfEntry, User
 from bookd.shelf import set_review, set_state
 
 MAX_NAME = 120
@@ -68,9 +68,14 @@ def user_clubs(db: Session, user: User) -> list[Club]:
 
 
 def current_book(db: Session, club: Club) -> ClubBook | None:
+    """The book whose reading window is open: designated and not yet replaced."""
     return db.scalar(
         select(ClubBook)
-        .where(ClubBook.club_id == club.id, ClubBook.finished_at.is_(None))
+        .where(
+            ClubBook.club_id == club.id,
+            ClubBook.finished_at.is_(None),
+            ClubBook.is_history.is_(False),
+        )
         .order_by(ClubBook.started_at.desc(), ClubBook.id.desc())
         .limit(1)
     )
@@ -86,18 +91,172 @@ def past_books(db: Session, club: Club) -> list[ClubBook]:
     )
 
 
-def set_current_book(db: Session, acting_user: User, club: Club, book: Book) -> ClubBook:
-    if not is_admin(db, acting_user, club):
-        raise PermissionError("only the club admin can choose the book")
+def club_books(db: Session, club: Club) -> list[ClubBook]:
+    """Every book of the club, the latest first (open one, then closed and history by date)."""
+    when = func.coalesce(ClubBook.finished_at, ClubBook.started_at)
+    return list(
+        db.scalars(
+            select(ClubBook)
+            .where(ClubBook.club_id == club.id)
+            .order_by(when.desc(), ClubBook.id.desc())
+        )
+    )
+
+
+def club_members(db: Session, club: Club) -> list[ClubMember]:
+    """Admins first, then in order of joining."""
+    return list(
+        db.scalars(
+            select(ClubMember)
+            .where(ClubMember.club_id == club.id)
+            .order_by(ClubMember.is_admin.desc(), ClubMember.joined_at, ClubMember.id)
+        )
+    )
+
+
+def _membership(db: Session, user: User, club: Club) -> ClubMember | None:
+    return db.scalar(
+        select(ClubMember).where(ClubMember.club_id == club.id, ClubMember.user_id == user.id)
+    )
+
+
+def _admin_count(db: Session, club: Club) -> int:
+    return db.scalar(
+        select(func.count())
+        .select_from(ClubMember)
+        .where(ClubMember.club_id == club.id, ClubMember.is_admin.is_(True))
+    )
+
+
+def _require_admin(db: Session, acting: User, club: Club) -> None:
+    if not is_admin(db, acting, club):
+        raise PermissionError("only a club admin can do this")
+
+
+def set_admin(db: Session, acting: User, club: Club, target: User, value: bool) -> None:
+    _require_admin(db, acting, club)
+    member = _membership(db, target, club)
+    if member is None:
+        raise ValueError("that person is not in the club")
+    if member.is_admin == value:
+        return
+    if not value and _admin_count(db, club) <= 1:
+        raise ValueError("the club needs at least one admin")
+    member.is_admin = value
+    db.flush()
+
+
+def remove_member(db: Session, acting: User, club: Club, target: User) -> None:
+    """Take someone out of the club. Their club reviews stay (they are part of its history)."""
+    _require_admin(db, acting, club)
+    member = _membership(db, target, club)
+    if member is None:
+        raise ValueError("that person is not in the club")
+    if member.is_admin and _admin_count(db, club) <= 1:
+        raise ValueError("the last admin cannot be removed")
+    db.delete(member)
+    db.flush()
+
+
+def leave_club(db: Session, user: User, club: Club) -> bool:
+    """Leave the club. True when it was the only member, so the whole club was deleted."""
+    member = _membership(db, user, club)
+    if member is None:
+        raise ValueError("you are not in this club")
+    remaining = db.scalar(
+        select(func.count()).select_from(ClubMember).where(ClubMember.club_id == club.id)
+    )
+    if remaining == 1:
+        db.delete(club)  # books and reviews go with it (ON DELETE CASCADE)
+        db.flush()
+        return True
+    if member.is_admin and _admin_count(db, club) <= 1:
+        raise ValueError("name another admin before leaving")
+    db.delete(member)
+    db.flush()
+    return False
+
+
+def _require_member(db: Session, user: User | None, club: Club) -> None:
+    if user is not None and not is_member(db, user, club):
+        raise ValueError("that person is not in the club")
+
+
+def designate_book(
+    db: Session, acting: User, club: Club, book: Book, proposed_by: User | None = None
+) -> ClubBook:
+    """Open the reading window of `book`, closing the one that was open."""
+    _require_admin(db, acting, club)
+    _require_member(db, proposed_by, club)
     current = current_book(db, club)
     if current is not None:
         if current.book_id == book.id:
+            if proposed_by is not None:
+                current.proposed_by_id = proposed_by.id
+                db.flush()
             return current
         current.finished_at = datetime.now(UTC)
-    chosen = ClubBook(club_id=club.id, book_id=book.id, chosen_by_id=acting_user.id)
+    chosen = ClubBook(
+        club_id=club.id,
+        book_id=book.id,
+        chosen_by_id=acting.id,
+        proposed_by_id=proposed_by.id if proposed_by else None,
+    )
     db.add(chosen)
     db.flush()
     return chosen
+
+
+def add_history_book(
+    db: Session,
+    acting: User,
+    club: Club,
+    book: Book,
+    proposed_by: User | None,
+    month: int,
+    year: int,
+    scores: dict[int, int | None],
+) -> ClubBook:
+    """Load a book the club already read: approximate date (day 15) and, optionally, each
+    member's score in half stars. Those reviews are entered by the admin on their behalf."""
+    _require_admin(db, acting, club)
+    _require_member(db, proposed_by, club)
+    if not 1 <= month <= 12 or not 1900 <= year <= datetime.now(UTC).year:
+        raise ValueError("that month and year are not valid")
+    for user_id, half_stars in scores.items():
+        if half_stars is None:
+            continue
+        member = db.get(User, user_id)
+        if member is None or not is_member(db, member, club):
+            raise ValueError("scores can only be given for members")
+        if not 1 <= half_stars <= 10:
+            raise ValueError("a score goes from half a star to five")
+    when = datetime(year, month, 15, 12, 0, tzinfo=UTC)
+    entry = ClubBook(
+        club_id=club.id,
+        book_id=book.id,
+        chosen_by_id=None,
+        proposed_by_id=proposed_by.id if proposed_by else None,
+        is_history=True,
+        started_at=when,
+        finished_at=when,
+    )
+    db.add(entry)
+    db.flush()
+    for user_id, half_stars in scores.items():
+        if half_stars is not None:
+            db.add(
+                ClubReview(
+                    club_book_id=entry.id,
+                    user_id=user_id,
+                    half_stars=half_stars,
+                    read_at=when,
+                    late=True,
+                    entered_by_id=acting.id,
+                )
+            )
+    db.flush()
+    return entry
 
 
 def _reviews_query(club: Club, current: ClubBook):

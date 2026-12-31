@@ -10,12 +10,12 @@ from bookd.clubs import (
     club_reviews,
     create_club,
     current_book,
+    designate_book,
     is_admin,
     is_member,
     join_club,
     past_books,
     review_progress,
-    set_current_book,
     user_clubs,
 )
 from bookd.config import get_settings
@@ -139,7 +139,7 @@ def choose_book(
         raise HTTPException(status_code=503, detail="No pudimos cargar el libro ahora") from None
     if hit is None:
         raise HTTPException(status_code=404, detail="Libro no encontrado")
-    set_current_book(db, user, club, save_book(db, hit))
+    designate_book(db, user, club, save_book(db, hit))
     db.commit()
     return RedirectResponse(f"/club/{club.id}", status_code=303)
 
