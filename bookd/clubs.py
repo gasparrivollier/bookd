@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from bookd import clock
 from bookd.models import Book, Club, ClubBook, ClubMember, ClubReview, User
 
 MAX_NAME = 120
@@ -266,6 +267,16 @@ def designate_book(
     return chosen
 
 
+def remove_club_book(db: Session, acting: User, club: Club, club_book: ClubBook) -> None:
+    """Drop any book of the club (open, closed or loaded by hand) with its club reviews.
+    Personal reviews stay, and no earlier window reopens: that is what "undo" is for."""
+    _require_admin(db, acting, club)
+    if club_book.club_id != club.id:
+        raise ValueError("that book is not from this club")
+    db.delete(club_book)
+    db.flush()
+
+
 def add_history_book(
     db: Session,
     acting: User,
@@ -280,7 +291,8 @@ def add_history_book(
     member's score in half stars. Those reviews are entered by the admin on their behalf."""
     _require_admin(db, acting, club)
     _require_member(db, proposed_by, club)
-    if not 1 <= month <= 12 or not 1900 <= year <= datetime.now(UTC).year:
+    now = clock.local_now()
+    if not 1 <= month <= 12 or not 1900 <= year or (year, month) > (now.year, now.month):
         raise ValueError("that month and year are not valid")
     for user_id, half_stars in scores.items():
         if half_stars is None:
@@ -291,6 +303,16 @@ def add_history_book(
         if not 1 <= half_stars <= 10:
             raise ValueError("a score goes from half a star to five")
     when = datetime(year, month, 15, 12, 0, tzinfo=UTC)
+    # Reading a book again is fine; the same book twice in the same month is a double load.
+    if db.scalar(
+        select(ClubBook.id).where(
+            ClubBook.club_id == club.id,
+            ClubBook.book_id == book.id,
+            ClubBook.is_history.is_(True),
+            ClubBook.started_at == when,
+        )
+    ):
+        raise ValueError("that book is already loaded for that month")
     entry = ClubBook(
         club_id=club.id,
         book_id=book.id,

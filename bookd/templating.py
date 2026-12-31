@@ -5,6 +5,8 @@ from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
 
+from bookd import clock
+
 BASE_DIR = Path(__file__).parent
 
 
@@ -50,6 +52,7 @@ MONTHS = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", 
 
 def day(moment: datetime) -> str:
     """'15 jun 2025'."""
+    moment = moment.astimezone(clock.LOCAL)
     return f"{moment.day} {MONTHS[moment.month - 1]} {moment.year}"
 
 

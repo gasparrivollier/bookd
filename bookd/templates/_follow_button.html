@@ -5,3 +5,4 @@
       hx-target="#follow" hx-swap="outerHTML">
   <button class="{{ 'quiet' if following else 'primary' }}">{{ "Dejar de seguir" if following else "Seguir" }}</button>
 </form>
+{% if oob %}{% include "_followers_stat.html" %}{% endif %}

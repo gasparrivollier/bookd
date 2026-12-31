@@ -13,7 +13,7 @@ document.addEventListener("DOMContentLoaded", () => {
 // A request that never got an answer (no connection) would otherwise do nothing at all.
 (function () {
   function clear() {
-    document.querySelectorAll(".offline").forEach(function (n) { n.remove(); });
+    document.querySelectorAll(".offline, .inline-error").forEach(function (n) { n.remove(); });
   }
   document.addEventListener("htmx:beforeRequest", clear);
   document.addEventListener("htmx:sendError", function (e) {

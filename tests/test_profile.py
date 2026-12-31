@@ -110,3 +110,11 @@ def test_other_tabs_have_no_rating_bar(client, db, ana):
     _rated_shelf(db, ana)
     assert 'class="rate"' not in client.get("/perfil", params={"estado": "reading"}).text
     assert 'class="rate"' not in client.get("/perfil", params={"estado": "want"}).text
+
+
+def test_following_updates_the_followers_counter_without_reloading(client, db, ana):
+    leo = upsert_google_user(db, "s-count", "count@example.com", "Leo")
+    response = client.post(f"/u/{leo.handle}/seguir", headers={"HX-Request": "true"})
+    assert 'id="followers-count"' in response.text and 'hx-swap-oob="true"' in response.text
+    assert "<b>1</b>" in response.text
+    assert "hx-swap-oob" not in client.get(f"/u/{leo.handle}").text

@@ -16,6 +16,12 @@
       {% elif row.mine and (row.mine.half_stars or row.mine.review) %}<a class="tag warn" href="/club/{{ club.id }}?vista=historial&hoja=resena&libro={{ row.cb.id }}" hx-get="/club/{{ club.id }}?vista=historial&hoja=resena&libro={{ row.cb.id }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Cargada por otra persona · cambiar</a>
       {% elif not row.open %}<a class="tag warn" href="/club/{{ club.id }}?vista=historial&hoja=resena&libro={{ row.cb.id }}" hx-get="/club/{{ club.id }}?vista=historial&hoja=resena&libro={{ row.cb.id }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Falta tu reseña</a>{% endif %}
     </div>
+    {% if is_admin %}
+    <form method="post" action="/club/{{ club.id }}/libro/{{ row.cb.id }}/borrar" hx-post="/club/{{ club.id }}/libro/{{ row.cb.id }}/borrar" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-disabled-elt="find button"
+          hx-confirm="¿Sacar “{{ row.cb.book.title }}” del club? Se borran sus reseñas del club. Las personales quedan.">
+      <button class="quiet">Sacar del club</button>
+    </form>
+    {% endif %}
   </div>
 </div>
 {% else %}

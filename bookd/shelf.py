@@ -4,6 +4,7 @@ from datetime import UTC, date, datetime, time
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from bookd import clock
 from bookd.models import SHELF_STATES, Book, PastRead, ShelfEntry, User
 
 MAX_REVIEW_CHARS = 5000
@@ -43,7 +44,7 @@ def validate_review(half_stars: int | None, text: str | None, finished_on: date 
     cleaned = (text or "").strip()
     if len(cleaned) > MAX_REVIEW_CHARS:
         raise ValueError("review is too long")
-    if finished_on is not None and finished_on > datetime.now(UTC).date():
+    if finished_on is not None and finished_on > clock.local_now().date():
         raise ValueError("finish date is in the future")
     return cleaned
 

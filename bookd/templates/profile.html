@@ -30,7 +30,7 @@
     <div><b>{{ read_count }}</b><span>leídos</span></div>
     <div><b>{{ reading_count }}</b><span>leyendo</span></div>
     <a href="/u/{{ owner.handle }}/siguiendo"><b>{{ following_count }}</b><span>siguiendo</span></a>
-    <a href="/u/{{ owner.handle }}/seguidores"><b>{{ followers_count }}</b><span>seguidores</span></a>
+    {% include "_followers_stat.html" %}
   </div>
   {% if not is_me %}{% include "_follow_button.html" %}{% endif %}
 </section>

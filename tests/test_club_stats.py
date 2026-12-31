@@ -69,8 +69,8 @@ def test_rankings_need_two_scores_and_never_overlap(db, world):
         for user, value in zip((ana, beto), scores, strict=False):
             rate(book, user, value)
     best, worst = rankings(db, club, limit=3)
-    assert [b.club_book.id for b in best] == [books[0].id, books[1].id, books[2].id]
-    assert [b.club_book.id for b in worst] == []  # three ranked books, all used by "best"
+    assert [b.club_book.id for b in best] == [books[0].id, books[1].id]
+    assert [b.club_book.id for b in worst] == [books[2].id]  # "best" leaves some for "worst"
     assert books[3].id not in [b.club_book.id for b in best + worst]  # only 1 score
 
 
@@ -121,3 +121,21 @@ def test_highlights_need_two_members_with_scores(db, world):
     rate(books[0], ana, 10)
     top = highlights(db, club)
     assert (top.highest, top.toughest, top.best_book_proposer) == (None, None, None)
+
+
+@pytest.mark.parametrize(
+    "scores, best_n, worst_n", [((9, 4), 1, 1), ((9,), 1, 0), ((10, 9, 8, 7, 6, 5, 4), 3, 3)]
+)
+def test_rankings_fill_both_lists(db, scores, best_n, worst_n):
+    ana, beto = person(db, 1), person(db, 2)
+    club = create_club(db, ana, "Ranking")
+    join_club(db, beto, club.invite_token)
+    for n, score in enumerate(scores, 1):
+        book = designate_book(db, ana, club, save_book(db, hit(n)))
+        for user in (ana, beto):
+            db.add(ClubReview(club_book_id=book.id, user_id=user.id, half_stars=score))
+    designate_book(db, ana, club, save_book(db, hit(99)))
+    db.flush()
+    best, worst = rankings(db, club)
+    assert (len(best), len(worst)) == (best_n, worst_n)
+    assert not {s.club_book.id for s in best} & {s.club_book.id for s in worst}
