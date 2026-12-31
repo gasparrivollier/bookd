@@ -28,7 +28,7 @@
         {% if sheet == "designar" and current and not chosen_is_current %}hx-confirm="{% if chosen_is_previous %}Se saca “{{ current.book.title }}”, con sus reseñas del club, y se reabre “{{ chosen.title }}”. ¿Seguimos?{% else %}Se cierra “{{ current.book.title }}” y se abre “{{ chosen.title }}”. ¿Seguimos?{% endif %}"{% endif %}>
     {{ found(chosen) }}
     {% if chosen_read %}<p class="notice">El club ya leyó este libro.</p>{% endif %}
-    <a class="muted" href="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-get="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Elegir otro libro</a>
+    <a class="muted" href="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-get="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false" hx-confirm="unset">Elegir otro libro</a>
     <input type="hidden" name="ol_id" value="{{ chosen.open_library_id }}">
     <label>¿Quién lo propuso?
       <select name="propuesto_por"><option value="">Sin definir</option>

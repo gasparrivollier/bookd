@@ -622,3 +622,26 @@ test('removing a book from the shelf asks first', async ({ browser }) => {
   await remove.click();
   await expect(remove).toHaveCount(0);
 });
+
+test('club: going back to choose another book asks nothing', async ({ browser }) => {
+  const page = await signIn(browser, 'Otra');
+  await clubPicker(page);
+  await page.getByRole('link', { name: 'Cerrar' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await designate(page, 'rayuela', /Rayuela/);
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await ready(page);
+  await page.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
+  await ready(page);
+  await page.getByPlaceholder('Buscá el libro').fill('pedro');
+  await page.keyboard.press('Enter');
+  await page.getByRole('link', { name: /Pedro Páramo/ }).click();
+  await expect(page.getByRole('button', { name: 'Designar', exact: true })).toBeVisible();
+  await ready(page);
+  const questions: string[] = [];
+  page.on('dialog', (dialog) => { questions.push(dialog.message()); dialog.dismiss(); });
+  await page.getByRole('link', { name: 'Elegir otro libro' }).click();
+  await expect(page.getByRole('link', { name: /Pedro Páramo/ })).toBeVisible();
+  expect(questions).toEqual([]);
+});
