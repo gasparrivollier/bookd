@@ -440,21 +440,9 @@ def _table_counts(engine) -> tuple[int, ...]:
         )
 
 
-def test_0009_without_file_is_a_no_op(scratch, monkeypatch, tmp_path):
+def test_0009_never_loads_anything_any_more(scratch, monkeypatch, tmp_path):
     cfg, engine = scratch
-    monkeypatch.setenv("CLUB_HISTORY_FILE", str(tmp_path / "missing.json"))
-    command.upgrade(cfg, "0008")
-    _seed_at_0008(engine)
-
-    command.upgrade(cfg, "0009")
-
-    assert _table_counts(engine) == (0, 0, 0, 0)
-    with engine.connect() as conn:
-        assert conn.execute(text("select version_num from alembic_version")).scalar_one() == "0009"
-
-
-def test_0009_with_file_loads_the_club(scratch, monkeypatch, tmp_path):
-    cfg, engine = scratch
+    # The one-off load was done by hand in production; even with a file it must do nothing.
     path = tmp_path / "club-history.json"
     path.write_text(json.dumps(_data()), encoding="utf-8")
     monkeypatch.setenv("CLUB_HISTORY_FILE", str(path))
@@ -463,4 +451,6 @@ def test_0009_with_file_loads_the_club(scratch, monkeypatch, tmp_path):
 
     command.upgrade(cfg, "0009")
 
-    assert _table_counts(engine) == (3, 3, 5, 5)
+    assert _table_counts(engine) == (0, 0, 0, 0)
+    with engine.connect() as conn:
+        assert conn.execute(text("select version_num from alembic_version")).scalar_one() == "0009"

@@ -142,6 +142,13 @@ def _google_hit(item: dict) -> BookHit | None:
     )
 
 
+def cover_source_of(cover_url: str | None) -> str | None:
+    """Which catalog a cover picture came from, read from its address."""
+    if not cover_url:
+        return None
+    return "openlibrary" if cover_url.startswith("https://covers.openlibrary.org/") else "google"
+
+
 def _same_hit(a: BookHit, b: BookHit) -> bool:
     return fold(a.title) == fold(b.title) and fold(a.author or "") == fold(b.author or "")
 
@@ -183,16 +190,19 @@ class CompositeCatalog:
             (self.secondary, self.primary) if from_google else (self.primary, self.secondary)
         )
         hit = source.get(open_library_id)
-        if hit is None or hit.cover_url:
+        if hit is None or (from_google and hit.cover_url):
             return hit
-        # Neither source has every cover: borrow it from the same book in the other one.
+        # Google's covers come from the publishers and Open Library's are edited like a wiki
+        # (sometimes wrong): a Google cover wins; Open Library's is used only when Google has
+        # none, and it gets flagged for review (see bookd/cover_review.py).
         try:
             candidates = other.search(f"{hit.title} {hit.author or ''}".strip())
         except CatalogUnavailable:
             return hit
         for candidate in candidates:
             if candidate.cover_url and _same_hit(candidate, hit):
-                return replace(hit, cover_url=candidate.cover_url)
+                if from_google or cover_source_of(candidate.cover_url) == "google":
+                    return replace(hit, cover_url=candidate.cover_url)
         return hit
 
     def by_isbn(self, isbn: str) -> BookHit | None:
@@ -264,6 +274,7 @@ def save_book(db: Session, hit: BookHit) -> Book:
             title=hit.title,
             author=hit.author,
             cover_url=hit.cover_url,
+            cover_source=cover_source_of(hit.cover_url),
             year=hit.year,
         )
         db.add(book)

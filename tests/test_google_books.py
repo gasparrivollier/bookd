@@ -126,10 +126,27 @@ def test_get_borrows_a_cover_from_the_other_source_when_missing():
     assert got == BookHit("OL9W", "Dune", "Frank Herbert", "https://c/gb.jpg", 1965)
 
 
-def test_get_does_not_search_again_when_the_cover_is_there():
-    hit = BookHit("OL9W", "Dune", "Frank Herbert", "https://c/ol.jpg", None)
-    ol, gb = Stub(by_id=hit), Stub([])
-    assert CompositeCatalog(ol, gb).get("OL9W") == hit and gb.calls == 0
+def test_google_cover_wins_over_open_library_when_both_have_one():
+    ol_hit = BookHit(
+        "OL9W", "Dune", "Frank Herbert", "https://covers.openlibrary.org/b/id/1-M.jpg", None
+    )
+    other = BookHit("GB9", "Dune", "Frank Herbert", "https://books.google.com/g.jpg", None)
+    got = CompositeCatalog(Stub(by_id=ol_hit), Stub([other])).get("OL9W")
+    assert got == BookHit("OL9W", "Dune", "Frank Herbert", "https://books.google.com/g.jpg", None)
+
+
+def test_open_library_cover_stays_when_google_does_not_have_the_book_or_is_down():
+    ol_hit = BookHit(
+        "OL9W", "Dune", "Frank Herbert", "https://covers.openlibrary.org/b/id/1-M.jpg", None
+    )
+    assert CompositeCatalog(Stub(by_id=ol_hit), Stub([])).get("OL9W") == ol_hit
+    assert CompositeCatalog(Stub(by_id=ol_hit), Stub(down=True)).get("OL9W") == ol_hit
+
+
+def test_a_google_book_with_a_cover_is_not_searched_again():
+    hit = BookHit("GB9", "Dune", "Frank Herbert", "https://books.google.com/g.jpg", None)
+    ol, gb = Stub([]), Stub(by_id=hit)
+    assert CompositeCatalog(ol, gb).get("GB9") == hit and ol.calls == 0
 
 
 def test_get_keeps_the_book_without_cover_when_nobody_has_one_or_the_other_is_down():
@@ -145,7 +162,7 @@ def test_composite_get_routes_by_prefix_and_isbn_falls_back():
     ol, gb = Stub(by_id=ol_hit), Stub(by_id=gb_hit)
     composite = CompositeCatalog(ol, gb)
     assert composite.get("GBabc") == gb_hit and ol.calls == 0
-    assert composite.get("OL1W") == ol_hit and gb.calls == 1
+    assert composite.get("OL1W") == ol_hit
     assert CompositeCatalog(Stub(), Stub(hits(1, "GB"))).by_isbn("1").open_library_id == "GB0"
 
 
