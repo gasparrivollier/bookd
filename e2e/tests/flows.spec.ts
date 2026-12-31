@@ -541,6 +541,9 @@ async function clubPicker(page: Page) {
   await page.getByPlaceholder('Nombre del club').fill(`Picker ${run}`);
   await page.getByRole('button', { name: 'Crear un club' }).click();
   await page.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
+  // htmx wires up swapped-in forms a moment after showing them: typing before that reloads the page.
+  await page.waitForFunction(() => !document.querySelector('.htmx-added, .htmx-settling'));
   return page.getByPlaceholder('Buscá el libro');
 }
 
