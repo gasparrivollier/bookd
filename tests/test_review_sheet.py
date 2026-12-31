@@ -5,7 +5,7 @@ from sqlalchemy import select
 
 from bookd.catalog import BookHit, save_book
 from bookd.clubs import create_club, designate_book
-from bookd.models import Book, ShelfEntry, User
+from bookd.models import Book, ClubReview, ShelfEntry, User
 from bookd.shelf import set_review, set_state
 
 HIT = BookHit("OL1W", "Rayuela", "Julio Cortázar", None, 1963)
@@ -125,8 +125,11 @@ def test_club_review_with_date_and_heart_marks_it_read_for_the_club(client, db, 
     )
     assert response.status_code == 303 and response.headers["location"] == f"/club/{club.id}"
     entry = entry_of(db, ana)
-    assert entry.state == "read" and entry.club_id == club.id and entry.favorite
+    assert entry.state == "read" and entry.favorite
     assert entry.half_stars == 9 and entry.read_at.date() == date(2025, 1, 5)
+    copy = db.scalar(select(ClubReview).where(ClubReview.user_id == ana.id))
+    assert copy.club_book.club_id == club.id and copy.favorite and copy.half_stars == 9
+    assert copy.read_at == entry.read_at
 
 
 def test_opening_the_club_sheet_does_not_mark_the_book_read(client, db, ana, club):

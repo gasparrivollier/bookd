@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from bookd.auth import require_user
 from bookd.catalog import BookHit, Catalog, CatalogUnavailable, get_catalog, save_book
+from bookd.club_reviews import mirror_personal_review
 from bookd.db import get_db
 from bookd.models import Book, Follow, ShelfEntry, User
 from bookd.review_sheet import parse_finish_date, sheet_context
@@ -151,5 +152,6 @@ def save_review(
         )
     except ValueError:
         raise HTTPException(status_code=400, detail="Reseña inválida") from None
+    mirror_personal_review(db, user, book)  # it also counts for clubs with this book open
     db.commit()
     return RedirectResponse(f"/libro/{open_library_id}", status_code=303)

@@ -5,9 +5,9 @@ from sqlalchemy.orm import Session
 
 from bookd.auth import current_user, require_user
 from bookd.catalog import Catalog, CatalogUnavailable, get_catalog, save_book
+from bookd.club_reviews import review_progress, reviews_of, save_club_review
 from bookd.clubs import (
-    club_review,
-    club_reviews,
+    club_members,
     create_club,
     current_book,
     designate_book,
@@ -15,12 +15,11 @@ from bookd.clubs import (
     is_member,
     join_club,
     past_books,
-    review_progress,
     user_clubs,
 )
 from bookd.config import get_settings
 from bookd.db import get_db
-from bookd.models import Club, ShelfEntry, User
+from bookd.models import Club, ClubReview, ShelfEntry, User
 from bookd.review_sheet import parse_finish_date, sheet_context
 from bookd.templating import templates
 
@@ -92,14 +91,21 @@ def club_page(
         except CatalogUnavailable:
             catalog_down = True
     current = current_book(db, club)
-    reviewed, total = review_progress(db, club)
-    my_entry = None
+    my_entry = my_review = None
     if current is not None:
+        reviewed, total = review_progress(db, current)
         my_entry = db.scalar(
             select(ShelfEntry).where(
                 ShelfEntry.user_id == user.id, ShelfEntry.book_id == current.book_id
             )
         )
+        my_review = db.scalar(
+            select(ClubReview).where(
+                ClubReview.user_id == user.id, ClubReview.club_book_id == current.id
+            )
+        )
+    else:
+        reviewed, total = 0, len(club_members(db, club))
     context = {
         "active": "club",
         "club": club,
@@ -107,12 +113,12 @@ def club_page(
         "current": current,
         "reviewed": reviewed,
         "total": total,
-        "my_entry": my_entry if my_entry and my_entry.club_id == club.id else None,
+        "my_entry": my_review,
         "entry": my_entry,
         "book": current.book if current else None,
         "sheet_open": resenar == "1" and current is not None,
         **sheet_context(my_entry, reread_mode=relectura == "1" and my_entry is not None),
-        "reviews": club_reviews(db, club),
+        "reviews": reviews_of(db, current) if current else [],
         "past": past_books(db, club),
         "q": q,
         "results": results,
@@ -159,12 +165,16 @@ def review(
     db: Session = Depends(get_db),
 ):
     club = _member_club(db, user, club_id)
+    current = current_book(db, club)
     try:
+        if current is None:
+            raise ValueError("the club has no current book")
         stars = int(half_stars.strip()) if half_stars.strip() else None
-        club_review(
+        save_club_review(
             db,
             user,
             club,
+            current,
             stars,
             texto,
             favorite=favorito == "1",

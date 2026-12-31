@@ -2,6 +2,7 @@ from sqlalchemy import select
 
 from bookd.auth import upsert_google_user
 from bookd.catalog import BookHit, save_book
+from bookd.club_reviews import save_club_review
 from bookd.clubs import create_club, designate_book, join_club
 from bookd.models import User
 from bookd.shelf import set_review, set_state
@@ -52,11 +53,11 @@ def test_club_pages_show_first_name_only(client, db):
     club = create_club(db, ana, "Jueves")
     leo = upsert_google_user(db, "s-fn3", "leo3@example.com", "Leo Pérez")
     join_club(db, leo, club.invite_token)
-    designate_book(db, ana, club, save_book(db, BOOK))
-    set_state(db, leo, save_book(db, BOOK), "read")
-    set_review(db, leo, save_book(db, BOOK), 8, "ok", club_id=club.id)
+    cb = designate_book(db, ana, club, save_book(db, BOOK))
+    save_club_review(db, leo, club, cb, 8, "ok")
     html = client.get(f"/club/{club.id}").text
     assert "elegido por Ana" in html and "Gutiérrez" not in html and "Pérez" not in html
+    assert ">Leo</strong>" in html
 
 
 def test_people_search_lists_first_name_but_still_matches_full_name(client, db):

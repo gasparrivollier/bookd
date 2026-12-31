@@ -36,6 +36,23 @@ def set_state(db: Session, user: User, book: Book, state: str) -> ShelfEntry:
     return entry
 
 
+def validate_review(half_stars: int | None, text: str | None, finished_on: date | None) -> str:
+    """Check a score, text and finish date; return the text stripped. Raises ValueError."""
+    if half_stars is not None and not 1 <= half_stars <= 10:
+        raise ValueError("half_stars must be between 1 and 10")
+    cleaned = (text or "").strip()
+    if len(cleaned) > MAX_REVIEW_CHARS:
+        raise ValueError("review is too long")
+    if finished_on is not None and finished_on > datetime.now(UTC).date():
+        raise ValueError("finish date is in the future")
+    return cleaned
+
+
+def finish_datetime(finished_on: date) -> datetime:
+    """A finish day stored as noon UTC, so it shows as that day everywhere."""
+    return datetime.combine(finished_on, time(12), tzinfo=UTC)
+
+
 def set_review(
     db: Session,
     user: User,
@@ -52,13 +69,7 @@ def set_review(
     entry = _get_entry(db, user, book)
     if entry is None or entry.state != "read":
         raise ValueError("only a book marked as read can be rated or reviewed")
-    if half_stars is not None and not 1 <= half_stars <= 10:
-        raise ValueError("half_stars must be between 1 and 10")
-    cleaned = (text or "").strip()
-    if len(cleaned) > MAX_REVIEW_CHARS:
-        raise ValueError("review is too long")
-    if finished_on is not None and finished_on > datetime.now(UTC).date():
-        raise ValueError("finish date is in the future")
+    cleaned = validate_review(half_stars, text, finished_on)
     if reread:
         if entry.read_at is not None:
             entry.past_reads.append(
@@ -71,7 +82,7 @@ def set_review(
     if favorite is not None:
         entry.favorite = favorite
     if finished_on is not None:
-        entry.read_at = datetime.combine(finished_on, time(12), tzinfo=UTC)
+        entry.read_at = finish_datetime(finished_on)
     if club_id is not None:
         entry.club_id = club_id
     db.flush()

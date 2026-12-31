@@ -3,11 +3,11 @@ from sqlalchemy import func, select
 
 from bookd.auth import upsert_google_user
 from bookd.catalog import BookHit, save_book
+from bookd.club_reviews import review_progress, save_club_review
 from bookd.clubs import (
     add_history_book,
     club_books,
     club_members,
-    club_review,
     create_club,
     current_book,
     designate_book,
@@ -16,7 +16,6 @@ from bookd.clubs import (
     leave_club,
     past_books,
     remove_member,
-    review_progress,
     set_admin,
 )
 from bookd.models import ClubBook, ClubMember, ClubReview, ShelfEntry, User
@@ -97,43 +96,35 @@ def test_set_same_book_again_is_noop(db, admin, club):
 
 
 def test_club_review_requires_membership(db, admin, club):
-    designate_book(db, admin, club, save_book(db, RAYUELA))
-    with pytest.raises(PermissionError):
-        club_review(db, person(db, 2), club, 8, "Bueno")
-
-
-def test_club_review_requires_current_book(db, admin, club):
+    cb = designate_book(db, admin, club, save_book(db, RAYUELA))
     with pytest.raises(ValueError):
-        club_review(db, admin, club, 8, "Bueno")
+        save_club_review(db, person(db, 2), club, cb, 8, "Bueno")
 
 
 def test_club_review_also_appears_in_diary(db, admin, club):
     book = save_book(db, RAYUELA)
-    designate_book(db, admin, club, book)
-    entry = club_review(db, admin, club, 9, "Genial")
+    cb = designate_book(db, admin, club, book)
+    review = save_club_review(db, admin, club, cb, 9, "Genial")
     stored = db.scalar(select(ShelfEntry).where(ShelfEntry.user_id == admin.id))
-    assert stored.id == entry.id
-    assert (stored.state, stored.club_id, stored.half_stars) == ("read", club.id, 9)
+    assert (stored.state, stored.half_stars) == ("read", 9)
+    assert (review.club_book_id, review.half_stars, review.review) == (cb.id, 9, "Genial")
 
 
 def test_progress_counts_members_with_review(db, admin, club):
     leo = person(db, 2)
     join_club(db, leo, club.invite_token)
-    designate_book(db, admin, club, save_book(db, RAYUELA))
-    assert review_progress(db, club) == (0, 2)
-    club_review(db, admin, club, 9, "Genial")
-    assert review_progress(db, club) == (1, 2)
-
-
-def test_progress_without_book_is_zero_of_members(db, club):
-    assert review_progress(db, club) == (0, 1)
+    cb = designate_book(db, admin, club, save_book(db, RAYUELA))
+    assert review_progress(db, cb) == (0, 2)
+    save_club_review(db, admin, club, cb, 9, "Genial")
+    assert review_progress(db, cb) == (1, 2)
 
 
 def test_change_book_with_existing_reviews_keeps_them(db, admin, club):
-    designate_book(db, admin, club, save_book(db, RAYUELA))
-    club_review(db, admin, club, 9, "Genial")
-    designate_book(db, admin, club, save_book(db, PARAMO))
-    assert review_progress(db, club) == (0, 1)
+    first = designate_book(db, admin, club, save_book(db, RAYUELA))
+    save_club_review(db, admin, club, first, 9, "Genial")
+    second = designate_book(db, admin, club, save_book(db, PARAMO))
+    assert review_progress(db, second) == (0, 1)
+    assert review_progress(db, first) == (1, 1)
     assert db.scalar(select(ShelfEntry.review).where(ShelfEntry.user_id == admin.id)) == "Genial"
 
 

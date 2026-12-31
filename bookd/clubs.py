@@ -1,11 +1,10 @@
 import secrets
-from datetime import UTC, date, datetime
+from datetime import UTC, datetime
 
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from bookd.models import Book, Club, ClubBook, ClubMember, ClubReview, ShelfEntry, User
-from bookd.shelf import set_review, set_state
+from bookd.models import Book, Club, ClubBook, ClubMember, ClubReview, User
 
 MAX_NAME = 120
 
@@ -257,65 +256,3 @@ def add_history_book(
             )
     db.flush()
     return entry
-
-
-def _reviews_query(club: Club, current: ClubBook):
-    return (
-        select(ShelfEntry)
-        .join(
-            ClubMember, (ClubMember.user_id == ShelfEntry.user_id) & (ClubMember.club_id == club.id)
-        )
-        .where(
-            ShelfEntry.club_id == club.id,
-            ShelfEntry.book_id == current.book_id,
-            or_(ShelfEntry.review.is_not(None), ShelfEntry.half_stars.is_not(None)),
-        )
-    )
-
-
-def club_reviews(db: Session, club: Club) -> list[ShelfEntry]:
-    current = current_book(db, club)
-    if current is None:
-        return []
-    return list(db.scalars(_reviews_query(club, current).order_by(ShelfEntry.updated_at.desc())))
-
-
-def review_progress(db: Session, club: Club) -> tuple[int, int]:
-    """(members who reviewed the current book, members)."""
-    total = db.scalar(
-        select(func.count()).select_from(ClubMember).where(ClubMember.club_id == club.id)
-    )
-    current = current_book(db, club)
-    if current is None:
-        return 0, total
-    return len(club_reviews(db, club)), total
-
-
-def club_review(
-    db: Session,
-    user: User,
-    club: Club,
-    half_stars: int | None,
-    text: str | None,
-    *,
-    favorite: bool | None = None,
-    reread: bool = False,
-    finished_on: date | None = None,
-) -> ShelfEntry:
-    if not is_member(db, user, club):
-        raise PermissionError("only members can review for the club")
-    current = current_book(db, club)
-    if current is None:
-        raise ValueError("the club has no current book")
-    set_state(db, user, current.book, "read")
-    return set_review(
-        db,
-        user,
-        current.book,
-        half_stars,
-        text,
-        club_id=club.id,
-        reread=reread,
-        finished_on=finished_on,
-        favorite=favorite,
-    )
