@@ -16,7 +16,7 @@ def _get_entry(db: Session, user: User, book: Book) -> ShelfEntry | None:
 
 
 def set_state(db: Session, user: User, book: Book, state: str) -> ShelfEntry:
-    """Create or update the user's shelf entry. Entering `want` or `read` stamps its date."""
+    """Create or update the entry. Stamps the want date; the read date only if unset."""
     if state not in SHELF_STATES:
         raise ValueError(f"unknown state: {state}")
     now = datetime.now(UTC)
@@ -30,7 +30,7 @@ def set_state(db: Session, user: User, book: Book, state: str) -> ShelfEntry:
     entry.imported = False  # the reader just did something: that is news
     if state == "want":
         entry.want_at = now
-    elif state == "read":
+    elif state == "read" and entry.read_at is None:  # never move the day it was finished
         entry.read_at = now
     db.flush()
     return entry
