@@ -7,7 +7,7 @@
     <div>{% if s.average is not none %}<span class="avg">Promedio que da: ★ {{ s.average | avg_stars }}</span>{% else %}<span class="muted">Todavía no puntuó</span>{% endif %}</div>
   </div>
   {% if s.is_admin %}<span class="tag">Admin</span>{% endif %}
-  {% if is_admin %}<a class="button" href="/club/{{ club.id }}?vista=miembros&hoja=miembro&persona={{ s.user.id }}" hx-get="/club/{{ club.id }}?vista=miembros&hoja=miembro&persona={{ s.user.id }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false" aria-label="Administrar a {{ s.user.first_name }}">{{ icon("dots-three-vertical") }}</a>{% endif %}
+  {% if is_admin and s.user.id != me.id %}<a class="button" href="/club/{{ club.id }}?vista=miembros&hoja=miembro&persona={{ s.user.id }}" hx-get="/club/{{ club.id }}?vista=miembros&hoja=miembro&persona={{ s.user.id }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false" aria-label="Administrar a {{ s.user.first_name }}">{{ icon("dots-three-vertical") }}</a>{% endif %}
 </div>
 {% endfor %}
 <h2>Invitar</h2>

@@ -139,10 +139,15 @@ def reviews_of(db: Session, club_book: ClubBook) -> list[ClubReview]:
 
 
 def review_progress(db: Session, club_book: ClubBook) -> tuple[int, int]:
-    """(reviews with a score or text, current members of the club)."""
+    """(current members who reviewed it, current members). Former members' reviews still
+    show in the list, but are not part of "N de M"."""
     reviewed = db.scalar(
         select(func.count())
         .select_from(ClubReview)
+        .join(
+            ClubMember,
+            (ClubMember.user_id == ClubReview.user_id) & (ClubMember.club_id == club_book.club_id),
+        )
         .where(ClubReview.club_book_id == club_book.id, _HAS_CONTENT)
     )
     members = db.scalar(

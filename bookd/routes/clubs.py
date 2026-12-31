@@ -135,7 +135,8 @@ def new_club(
 
 @router.post("/club/unirse")
 def join_by_link(link: str = Form(""), user: User = Depends(require_user)):
-    found = re.search(r"([A-Za-z0-9_-]{16,})\s*$", link.strip().rstrip("/"))
+    path = re.split(r"[?#]", link.strip(), maxsplit=1)[0].rstrip("/")
+    found = re.search(r"([A-Za-z0-9_-]{16,})$", path)
     if found is None:
         raise HTTPException(status_code=400, detail="Pegá el link de invitación completo")
     return RedirectResponse(f"/club/unirse/{found.group(1)}", status_code=303)
@@ -181,6 +182,7 @@ def club_page(
     context = {
         "active": "club",
         "club": club,
+        "me": user,
         "is_admin": admin,
         "view": view,
         "views": VIEWS,

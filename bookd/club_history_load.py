@@ -22,6 +22,7 @@ class LoadReport:
     created_reviews: int = 0
     created_entries: int = 0
     skipped: list[str] = field(default_factory=list)
+    club_found: bool = True
 
 
 def to_half_stars(score: float) -> int:
@@ -88,9 +89,19 @@ def load_club_history(db: Session, data: dict) -> LoadReport:
     if sum(1 for item in books if item.get("open")) > 1:
         raise ValueError("at most one book can be open")
 
-    club = db.scalar(select(Club).where(func.lower(Club.name) == data["club"].strip().lower()))
-    if club is None:
+    # A club is found by its invite token when the file has one; by name only when exactly one
+    # club has that name (names are not unique: guessing could load into somebody else's club).
+    if data.get("club_token"):
+        matches = list(db.scalars(select(Club).where(Club.invite_token == data["club_token"])))
+    else:
+        wanted = str(data.get("club", "")).strip().lower()
+        matches = list(db.scalars(select(Club).where(func.lower(Club.name) == wanted)))
+    if len(matches) > 1:
+        raise ValueError("more than one club has that name: put its club_token in the file")
+    if not matches:
+        report.club_found = False
         return report
+    club = matches[0]
 
     members = {
         handle: user_id

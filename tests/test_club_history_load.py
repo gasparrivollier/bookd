@@ -285,6 +285,31 @@ def test_unknown_handles_are_skipped(db, club):
     assert report.created_reviews == 5
 
 
+def test_two_clubs_with_the_same_name_is_an_error_unless_the_token_is_given(db, club):
+    stranger = db.scalar(select(User).where(User.handle == "dani"))
+    twin = Club(name=club.name.upper(), invite_token="tok-gemelo")
+    db.add(twin)
+    db.flush()
+    db.add(ClubMember(club_id=twin.id, user_id=stranger.id, is_admin=True))
+    db.flush()
+    before = _counts(db)
+    with pytest.raises(ValueError, match="club_token"):
+        load_club_history(db, _data())
+    assert _counts(db) == before
+    data = _data()
+    data["club_token"] = club.invite_token
+    report = load_club_history(db, data)
+    assert report.club_found and report.created_reviews > 0
+    assert (
+        db.scalar(select(func.count()).select_from(ClubBook).where(ClubBook.club_id == twin.id))
+        == 0
+    )
+
+
+def test_unknown_club_is_reported_as_not_found(db, club):
+    assert load_club_history(db, _data(club="Otro Club")).club_found is False
+
+
 def test_unknown_club_does_nothing(db, club):
     before = _counts(db)
 

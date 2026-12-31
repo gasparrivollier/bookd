@@ -7,7 +7,7 @@
   <details class="more">
     <summary role="button" aria-haspopup="menu" aria-label="Más opciones del club">{{ icon("dots-three-vertical") }}</summary>
     <div class="pop" role="menu">
-      <form method="post" action="/club/{{ club.id }}/salir"><button role="menuitem">{{ icon("sign-out") }} Salir del club</button></form>
+      <form method="post" action="/club/{{ club.id }}/salir" onsubmit="return confirm('¿Salir de este club? Si sos la única persona, el club y su historial se borran.')"><button role="menuitem">{{ icon("sign-out") }} Salir del club</button></form>
     </div>
   </details>
   <h1>{{ club.name }}</h1>

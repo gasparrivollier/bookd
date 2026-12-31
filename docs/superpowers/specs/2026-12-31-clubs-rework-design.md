@@ -1,6 +1,6 @@
 # Clubes de Litterato: rediseño
 
-Borradores visuales aprobados: https://claude.ai/artifact/EXN7ukRXuYvNR722LtZzeS (privado del autor).
+Los borradores visuales fueron aprobados por el autor (no se publican).
 
 ## Intención
 Hoy un club es un nombre, un admin fijo y un único libro actual que cada miembro reseña. Se quiere que sea la memoria de un grupo de lectura: quiénes son, qué leyeron, quién propuso cada libro, qué les gustó y qué no.
@@ -35,7 +35,7 @@ Es un caso puntual de **un solo club**, no una función para usuarios. Ningún d
 - **Contenido del archivo** (lo prepara el autor, no el código): nombre del club; para cada libro, su id de catálogo ya resuelto, título, autor, portada, fecha de sesión, quién propuso y la nota sobre 10 de cada miembro (identificados por handle). La migración **no consulta servicios externos**.
 - **Por cada libro y cada miembro:**
   1. **Lectura personal:** si el miembro ya tiene ese libro, se deja como está; si no, se **crea** como leída, con la fecha de la sesión y el puntaje convertido a estrellas.
-  2. **Reseña del club:** se crea con el puntaje convertido. Una lectura personal existente cuya fecha caiga hasta **60 días antes** de la sesión se **vincula**.
+  2. **Reseña del club:** se crea con el puntaje convertido. No hay vínculo entre la reseña del club y la lectura personal: si la persona ya tenía el libro en su estantería no se toca (salvo el libro abierto, donde se actualiza su puntaje), y si no lo tenía se crea como leído.
   3. **El archivo manda para la reseña del club:** reemplaza una reseña del club ya existente. Si el libro **sigue abierto**, también se actualiza la reseña personal, como cualquier guardado en el club.
 - **Quién designó** no se conoce en el historial: queda **vacío** (`chosen_by_id` admite nulo) y se muestra solo «Propuesto por X». La fecha del libro es la de la sesión.
 - **Conversión de escala:** `half_stars` = nota sobre 10 **redondeada hacia arriba**, acotada a 1–10 (7,5 → 8 = 4★).

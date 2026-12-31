@@ -197,6 +197,43 @@ def test_historial_lists_books_with_exact_average_and_tags(client, db, ana):
     assert page.count("Falta tu reseña") == 1  # the open book is not "missing"
 
 
+def test_a_score_entered_by_someone_else_can_be_replaced_from_historial(client, db, ana):
+    club = create_club(db, ana, "Jueves")
+    leo = upsert_google_user(db, "s2", "leo@example.com", "Leo")
+    join_club(db, leo, club.invite_token)
+    book = add_history_book(
+        db, leo if False else ana, club, save_book(db, RAYUELA), None, 3, 2025, {}
+    )
+    db.add(
+        ClubReview(
+            club_book_id=book.id, user_id=ana.id, half_stars=6, late=True, entered_by_id=leo.id
+        )
+    )
+    db.commit()
+    page = client.get(f"/club/{club.id}?vista=historial").text
+    assert "Cargada por otra persona" in page and f"libro={book.id}" in page
+    action = f"/club/{club.id}/libro/{book.id}/resena"
+    assert client.post(action, data={"half_stars": "9"}).status_code == 200
+    page = client.get(f"/club/{club.id}?vista=historial").text
+    assert "Cargada por otra persona" not in page and "Ya reseñaste" in page
+
+
+def test_join_by_link_ignores_query_string_and_fragment(client, db, ana):
+    boss = upsert_google_user(db, "s9", "boss@example.com", "Boss")
+    club = create_club(db, boss, "Jueves")
+    url = f"https://litterato.com/club/unirse/{club.invite_token}?utm=x#top"
+    response = client.post("/club/unirse", data={"link": url}, follow_redirects=False)
+    assert response.headers["location"] == f"/club/unirse/{club.invite_token}"
+
+
+def test_admin_has_no_manage_button_on_their_own_row(client, db, ana):
+    club = create_club(db, ana, "Jueves")
+    leo = upsert_google_user(db, "s2", "leo@example.com", "Leo")
+    join_club(db, leo, club.invite_token)
+    page = client.get(f"/club/{club.id}?vista=miembros").text
+    assert f"persona={leo.id}" in page and f"persona={ana.id}" not in page
+
+
 def test_admin_adds_a_book_already_read_with_scores(client, db, ana, catalog):
     catalog.books = [RAYUELA]
     club = create_club(db, ana, "Jueves")

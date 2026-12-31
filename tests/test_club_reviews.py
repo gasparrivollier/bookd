@@ -422,7 +422,7 @@ def test_progress_counts_reviews_over_current_members(db, admin, club, libro):
     save_club_review(db, admin, club, cb, None, "Sin puntaje")
     assert review_progress(db, cb) == (2, 3)
     leave_club(db, others[0], club)
-    assert review_progress(db, cb) == (2, 2)
+    assert review_progress(db, cb) == (1, 2)  # a former member's review is not "N de M"
 
 
 # --- the book page ------------------------------------------------------------------------

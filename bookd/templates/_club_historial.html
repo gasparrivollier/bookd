@@ -12,7 +12,8 @@
     <div class="tags">
       {% if row.open %}<span class="tag">Leyendo</span>{% endif %}
       {% if row.cb.is_history %}<span class="tag">cargado a mano</span>{% endif %}
-      {% if row.mine and (row.mine.half_stars or row.mine.review) %}<span class="tag ok">Ya reseñaste</span>
+      {% if row.mine and (row.mine.half_stars or row.mine.review) and row.mine.entered_by_id is not none and row.mine.entered_by_id == me.id %}<span class="tag ok">Ya reseñaste</span>
+      {% elif row.mine and (row.mine.half_stars or row.mine.review) %}<a class="tag warn" href="/club/{{ club.id }}?vista=historial&hoja=resena&libro={{ row.cb.id }}" hx-get="/club/{{ club.id }}?vista=historial&hoja=resena&libro={{ row.cb.id }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Cargada por otra persona · cambiar</a>
       {% elif not row.open %}<a class="tag warn" href="/club/{{ club.id }}?vista=historial&hoja=resena&libro={{ row.cb.id }}" hx-get="/club/{{ club.id }}?vista=historial&hoja=resena&libro={{ row.cb.id }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Falta tu reseña</a>{% endif %}
     </div>
   </div>

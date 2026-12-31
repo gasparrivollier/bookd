@@ -41,6 +41,9 @@ def upgrade() -> None:
     session = Session(bind=op.get_bind())
     report = load_club_history(session, data)
     session.flush()
+    if not report.club_found:
+        print("0009: club not found: nothing was loaded")
+        return
     # Counts only: names and scores stay out of the logs.
     print(
         f"0009: club history loaded: {report.created_books} books,"

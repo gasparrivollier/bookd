@@ -438,10 +438,27 @@ test('club: a second admin, history with scores, a late review and leaving', asy
   await expect(late.getByText('Falta tu reseña')).toHaveCount(0);
 
   // Leaving from the three-dot menu returns to the list of clubs.
+  late.on('dialog', (dialog) => dialog.accept());
   await late.getByRole('button', { name: 'Más opciones del club' }).click();
   await late.getByRole('menuitem', { name: 'Salir del club' }).click();
   await expect(late.getByRole('heading', { name: 'Mis clubes' })).toBeVisible();
   await expect(late.getByText(`Sábados ${run}`)).toHaveCount(0);
+});
+
+test('a refused action inside a sheet shows the error page instead of doing nothing', async ({ browser }) => {
+  const ana = await signIn(browser, 'Nora');
+  await ana.getByRole('link', { name: /Club/ }).click();
+  await ana.getByPlaceholder('Nombre del club').fill(`Errores ${run}`);
+  await ana.getByRole('button', { name: 'Crear un club' }).click();
+  await ana.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await ana.getByPlaceholder('Buscá el libro').fill('cien');
+  await ana.keyboard.press('Enter');
+  await ana.route('**/designar', (route) => route.fulfill({
+    status: 503, contentType: 'text/html',
+    body: '<!doctype html><html><body><main><h1>No pudimos cargar el libro ahora</h1></main></body></html>',
+  }));
+  await ana.getByRole('button', { name: 'Designar', exact: true }).click();
+  await expect(ana.getByRole('heading', { name: 'No pudimos cargar el libro ahora' })).toBeVisible();
 });
 
 test('back button is not trapped by the review sheet on the book page', async ({ browser }) => {
