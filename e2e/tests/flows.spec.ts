@@ -655,3 +655,26 @@ test('a sheet error keeps what was typed, and a shelf error stays in its place',
   await expect(page.locator('#shelf').getByRole('alert')).toHaveText('Estado inválido');
   await expect(page.getByRole('heading', { name: 'Rayuela' })).toBeVisible();
 });
+
+test('club: going back to choose another book asks nothing', async ({ browser }) => {
+  const page = await signIn(browser, 'Otra');
+  await clubPicker(page);
+  await page.getByRole('link', { name: 'Cerrar' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await designate(page, 'rayuela', /Rayuela/);
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await ready(page);
+  await page.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
+  await ready(page);
+  await page.getByPlaceholder('Buscá el libro').fill('pedro');
+  await page.keyboard.press('Enter');
+  await page.getByRole('link', { name: /Pedro Páramo/ }).click();
+  await expect(page.getByRole('button', { name: 'Designar', exact: true })).toBeVisible();
+  await ready(page);
+  const questions: string[] = [];
+  page.on('dialog', (dialog) => { questions.push(dialog.message()); dialog.dismiss(); });
+  await page.getByRole('link', { name: 'Elegir otro libro' }).click();
+  await expect(page.getByRole('link', { name: /Pedro Páramo/ })).toBeVisible();
+  expect(questions).toEqual([]);
+});
