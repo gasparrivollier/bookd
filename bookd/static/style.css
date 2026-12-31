@@ -332,3 +332,6 @@ a.button.primary { display: inline-block; text-decoration: none; text-align: cen
 .score-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; }
 .sheet .card { margin: 12px 0; }
 button.danger { color: #c0392b; }
+.club-tabs { gap: 0; }
+.club-tabs a { flex: 1; text-align: center; padding: 10px 4px; font-size: .92rem; }
+.date-select.two { grid-template-columns: 2fr 1fr; }

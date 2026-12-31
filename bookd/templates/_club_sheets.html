@@ -22,7 +22,7 @@
         {% for m in members %}<option value="{{ m.user_id }}">{{ m.user.first_name }}</option>{% endfor %}</select></label>
     {% if sheet == "agregar" %}
     <label>Mes y año de lectura (aproximado)</label>
-    <div class="date-select">
+    <div class="date-select two">
       <select name="mes" aria-label="Mes">{% for name in months %}<option value="{{ loop.index }}"{% if loop.index == today.month %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
       <select name="anio" aria-label="Año">{% for y in range(this_year, this_year - 40, -1) %}<option value="{{ y }}">{{ y }}</option>{% endfor %}</select>
     </div>

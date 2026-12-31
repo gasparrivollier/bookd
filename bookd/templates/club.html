@@ -13,7 +13,7 @@
   <h1>{{ club.name }}</h1>
   <div class="muted">{{ members | length }} miembro{{ "" if members | length == 1 else "s" }}</div>
 </section>
-<nav class="tabs" aria-label="Club">
+<nav class="tabs club-tabs" aria-label="Club">
   {% for v, label in (("leyendo", "Leyendo"), ("historial", "Historial"), ("miembros", "Miembros"), ("resumen", "Resumen")) %}
   <a href="/club/{{ club.id }}?vista={{ v }}"{% if v == view %} class="on" aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
