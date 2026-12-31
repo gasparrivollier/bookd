@@ -10,6 +10,7 @@ from bookd.clubs import (
     club_reviews,
     create_club,
     current_book,
+    is_admin,
     is_member,
     join_club,
     past_books,
@@ -83,9 +84,9 @@ def club_page(
     catalog: Catalog = Depends(get_catalog),
 ):
     club = _member_club(db, user, club_id)
-    is_admin = user.id == club.admin_id
+    admin = is_admin(db, user, club)
     results, catalog_down = [], False
-    if is_admin and q.strip():
+    if admin and q.strip():
         try:
             results = catalog.search(q)
         except CatalogUnavailable:
@@ -102,7 +103,7 @@ def club_page(
     context = {
         "active": "club",
         "club": club,
-        "is_admin": is_admin,
+        "is_admin": admin,
         "current": current,
         "reviewed": reviewed,
         "total": total,
@@ -130,7 +131,7 @@ def choose_book(
     catalog: Catalog = Depends(get_catalog),
 ):
     club = _member_club(db, user, club_id)
-    if user.id != club.admin_id:
+    if not is_admin(db, user, club):
         raise HTTPException(status_code=403, detail="Solo el admin elige el libro")
     try:
         hit = catalog.get(ol_id)

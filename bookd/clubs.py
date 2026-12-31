@@ -14,10 +14,10 @@ def create_club(db: Session, admin: User, name: str) -> Club:
     name = name.strip()
     if not name or len(name) > MAX_NAME:
         raise ValueError("club name must be 1 to 120 characters")
-    club = Club(name=name, admin_id=admin.id, invite_token=secrets.token_urlsafe(16))
+    club = Club(name=name, invite_token=secrets.token_urlsafe(16))
     db.add(club)
     db.flush()
-    db.add(ClubMember(club_id=club.id, user_id=admin.id))
+    db.add(ClubMember(club_id=club.id, user_id=admin.id, is_admin=True))
     db.flush()
     return club
 
@@ -27,6 +27,19 @@ def is_member(db: Session, user: User, club: Club) -> bool:
         db.scalar(
             select(ClubMember.id).where(
                 ClubMember.club_id == club.id, ClubMember.user_id == user.id
+            )
+        )
+        is not None
+    )
+
+
+def is_admin(db: Session, user: User, club: Club) -> bool:
+    return (
+        db.scalar(
+            select(ClubMember.id).where(
+                ClubMember.club_id == club.id,
+                ClubMember.user_id == user.id,
+                ClubMember.is_admin.is_(True),
             )
         )
         is not None
@@ -74,7 +87,7 @@ def past_books(db: Session, club: Club) -> list[ClubBook]:
 
 
 def set_current_book(db: Session, acting_user: User, club: Club, book: Book) -> ClubBook:
-    if acting_user.id != club.admin_id:
+    if not is_admin(db, acting_user, club):
         raise PermissionError("only the club admin can choose the book")
     current = current_book(db, club)
     if current is not None:

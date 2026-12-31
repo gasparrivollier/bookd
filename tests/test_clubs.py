@@ -7,6 +7,7 @@ from bookd.clubs import (
     club_review,
     create_club,
     current_book,
+    is_admin,
     join_club,
     past_books,
     review_progress,
@@ -39,7 +40,13 @@ def members(db, club):
 
 
 def test_create_club_makes_admin_a_member(db, admin, club):
-    assert club.admin_id == admin.id and members(db, club) == 1 and len(club.invite_token) >= 16
+    assert is_admin(db, admin, club) and members(db, club) == 1 and len(club.invite_token) >= 16
+
+
+def test_joining_member_is_not_admin(db, club):
+    leo = person(db, 2)
+    join_club(db, leo, club.invite_token)
+    assert not is_admin(db, leo, club)
 
 
 @pytest.mark.parametrize("name", ["", "   ", "x" * 121])
