@@ -20,7 +20,7 @@ def ana(client, db):
 
 
 def stamp(day):
-    return datetime(*day, tzinfo=UTC)
+    return datetime(*day, 12, tzinfo=UTC)  # noon, as the app stores bare dates
 
 
 def add(db, user, n, title, author, state, stars=None, read=None, added=None):

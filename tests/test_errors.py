@@ -61,3 +61,45 @@ def test_an_unexpected_error_shows_a_friendly_page(app):
     response = TestClient(app, raise_server_exceptions=False).get("/boom")
     assert response.status_code == 500
     assert "Algo salió mal" in response.text and "secret detail" not in response.text
+
+
+def test_a_failed_shelf_button_answers_with_a_fragment(client, catalog):
+    sign_in(client)
+    catalog.down = True
+    response = client.post(
+        "/libro/OL3W/estado",
+        data={"estado": "want"},
+        headers={"HX-Request": "true", "HX-Target": "shelf"},
+    )
+    assert response.status_code == 503
+    assert 'role="alert"' in response.text
+    assert "<main" not in response.text and "tabbar" not in response.text
+    assert response.headers["HX-Reswap"] == "beforeend"
+
+
+def test_a_sheet_form_error_stays_inside_the_sheet(client, db):
+    from sqlalchemy import select
+
+    from bookd.catalog import BookHit, save_book
+    from bookd.clubs import add_history_book, create_club
+    from bookd.models import User
+
+    sign_in(client)
+    ana = db.scalar(select(User).where(User.email == "ana@example.com"))
+    club = create_club(db, ana, "Jueves")
+    book = save_book(db, BookHit("OL1W", "Rayuela", "Julio Cortázar", None, 1963))
+    old = add_history_book(db, ana, club, book, None, 3, 2020, {})
+    response = client.post(
+        f"/club/{club.id}/libro/{old.id}/resena",
+        headers={"HX-Request": "true", "X-Form-Errors": "inline"},
+    )
+    assert response.status_code == 400
+    assert "Poné un puntaje o escribí algo." in response.text and "<main" not in response.text
+    assert response.headers["HX-Retarget"] == "#sheet-form"
+    assert response.headers["HX-Reselect"] == ".inline-error"
+
+
+def test_an_error_under_a_filtered_target_is_not_filtered_out(client):
+    sign_in(client)
+    response = client.get("/u/nadie", headers={"HX-Request": "true", "HX-Target": "shelf-results"})
+    assert response.headers["HX-Reselect"] == ".inline-error"

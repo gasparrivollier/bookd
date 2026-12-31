@@ -75,3 +75,8 @@ def test_login_page_is_just_logo_name_and_google_button(client):
     assert 'href="/auth/google"' in html and "Litterato" in html
     body = html.split("<main>")[1].split("</main>")[0]
     assert "<p" not in body and "Sin contraseñas" not in body and "Llevá la cuenta" not in body
+
+
+def test_privacy_says_who_can_see_your_shelf(client):
+    html = client.get("/privacidad").text
+    assert "Google Books" in html and "con sesión" in html and "con quien elijas" not in html

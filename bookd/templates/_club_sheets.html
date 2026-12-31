@@ -17,6 +17,7 @@
   <form class="search" method="get" action="/club/{{ club.id }}" role="search" hx-get="/club/{{ club.id }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">
     <span class="spinner" role="status" aria-label="Buscando…"></span>
     <input type="hidden" name="vista" value="{{ view }}"><input type="hidden" name="hoja" value="{{ sheet }}">
+    {% for key, value in kept.items() %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
     {{ icon("magnifying-glass") }}
     <input type="search" name="q" value="{{ q }}" placeholder="Buscá el libro">
   </form>
@@ -24,33 +25,34 @@
   {% if pick_error %}<p class="notice" role="alert">{{ pick_error }}</p>{% endif %}
   {% if chosen %}
   {% set action = "designar" if sheet == "designar" else "historial" %}
-  <form class="card" method="post" action="/club/{{ club.id }}/{{ action }}" hx-post="/club/{{ club.id }}/{{ action }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-disabled-elt="find button"
+  <form id="sheet-form" class="card" method="post" hx-headers='{"X-Form-Errors": "inline"}' action="/club/{{ club.id }}/{{ action }}" hx-post="/club/{{ club.id }}/{{ action }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-disabled-elt="find button"
         {% if sheet == "designar" and current and not chosen_is_current %}hx-confirm="{% if chosen_is_previous %}Se saca “{{ current.book.title }}”, con sus reseñas del club, y se reabre “{{ chosen.title }}”. ¿Seguimos?{% else %}Se cierra “{{ current.book.title }}” y se abre “{{ chosen.title }}”. ¿Seguimos?{% endif %}"{% endif %}>
     {{ found(chosen) }}
-    {% if chosen_read %}<p class="notice">El club ya leyó este libro.</p>{% endif %}
-    <a class="muted" href="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-get="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false"{% if sheet == "designar" and current and not chosen_is_current %} hx-confirm="unset"{% endif %}>Elegir otro libro</a>
+    {% if loaded_when %}<p class="notice">Ya está en el historial ({{ loaded_when | lower }}).</p>
+    {% elif chosen_read %}<p class="notice">El club ya leyó este libro.</p>{% endif %}
+    <a class="muted" href="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-get="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-include="closest form" hx-push-url="false"{% if sheet == "designar" and current and not chosen_is_current %} hx-confirm="unset"{% endif %}>Elegir otro libro</a>
     <input type="hidden" name="ol_id" value="{{ chosen.open_library_id }}">
     <label>¿Quién lo propuso?
       <select name="propuesto_por"><option value="">Sin definir</option>
-        {% for m in members %}<option value="{{ m.user_id }}"{% if chosen_is_current and sheet == "designar" and current.proposed_by_id == m.user_id %} selected{% endif %}>{{ m.user.first_name }}</option>{% endfor %}</select></label>
+        {% for m in members %}<option value="{{ m.user_id }}"{% if (chosen_is_current and sheet == "designar" and current.proposed_by_id == m.user_id) or kept.get("propuesto_por") == m.user_id | string %} selected{% endif %}>{{ m.user.first_name }}</option>{% endfor %}</select></label>
     {% if sheet == "agregar" %}
     <label>Mes y año de lectura (aproximado)</label>
     <div class="date-select two">
-      <select name="mes" aria-label="Mes">{% for name in months %}<option value="{{ loop.index }}"{% if loop.index == today.month %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
-      <select name="anio" aria-label="Año">{% for y in range(this_year, this_year - 40, -1) %}<option value="{{ y }}">{{ y }}</option>{% endfor %}</select>
+      <select name="mes" aria-label="Mes">{% for name in months %}<option value="{{ loop.index }}"{% if loop.index | string == kept.get("mes", today.month | string) %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+      <select name="anio" aria-label="Año">{% for y in range(this_year, this_year - 40, -1) %}<option value="{{ y }}"{% if y | string == kept.get("anio") %} selected{% endif %}>{{ y }}</option>{% endfor %}</select>
     </div>
     <label>Puntajes (opcional)</label>
     {% for m in members %}
     <div class="score-row"><span>{{ m.user.first_name }}</span>
       <select name="puntaje_{{ m.user_id }}" aria-label="Puntaje de {{ m.user.first_name }}"><option value="">Sin puntaje</option>
-        {% for n in range(1, 11) %}<option value="{{ n }}">{{ n | stars }}</option>{% endfor %}</select></div>
+        {% for n in range(1, 11) %}<option value="{{ n }}"{% if n | string == kept.get("puntaje_" ~ m.user_id) %} selected{% endif %}>{{ n | stars }}</option>{% endfor %}</select></div>
     {% endfor %}
     {% endif %}
     <button class="primary full">{{ "Designar" if sheet == "designar" else "Agregar al historial" }}</button>
   </form>
   {% else %}
   {% for book in results %}
-  <a class="card pick" href="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&elegido={{ book.open_library_id }}&q={{ q | urlencode }}" hx-get="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&elegido={{ book.open_library_id }}&q={{ q | urlencode }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">
+  <a class="card pick" href="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&elegido={{ book.open_library_id }}&q={{ q | urlencode }}{% if kept_query %}&{{ kept_query }}{% endif %}" hx-get="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&elegido={{ book.open_library_id }}&q={{ q | urlencode }}{% if kept_query %}&{{ kept_query }}{% endif %}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">
     {{ found(book) }}
   </a>
   {% else %}

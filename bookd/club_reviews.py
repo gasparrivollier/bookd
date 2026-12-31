@@ -17,6 +17,10 @@ from bookd.shelf import finish_datetime, set_review, set_state, validate_review
 _HAS_CONTENT = or_(ClubReview.half_stars.is_not(None), ClubReview.review.is_not(None))
 
 
+class EmptyReview(ValueError):
+    """A late review with neither score nor text."""
+
+
 def _is_open(db: Session, club: Club, club_book: ClubBook) -> bool:
     current = current_book(db, club)
     return current is not None and current.id == club_book.id
@@ -106,7 +110,7 @@ def save_club_review(
         return _find(db, user, club_book)
 
     if half_stars is None and not cleaned:
-        raise ValueError("a late review needs a score or a text")
+        raise EmptyReview("a late review needs a score or a text")
     review = _find(db, user, club_book)
     if review is None:
         review = ClubReview(club_book_id=club_book.id, user_id=user.id)

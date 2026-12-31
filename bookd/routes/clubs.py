@@ -1,11 +1,12 @@
 import re
-from datetime import UTC, datetime
+from urllib.parse import urlencode
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from bookd import clock
 from bookd.auth import current_user, require_user
 from bookd.catalog import (
     BookHit,
@@ -16,7 +17,12 @@ from bookd.catalog import (
     get_catalog,
     save_book,
 )
-from bookd.club_reviews import review_progress, reviews_of, save_club_review
+from bookd.club_reviews import (
+    EmptyReview,
+    review_progress,
+    reviews_of,
+    save_club_review,
+)
 from bookd.club_stats import book_average, club_summary, highlights, member_stats, rankings
 from bookd.clubs import (
     add_history_book,
@@ -31,6 +37,7 @@ from bookd.clubs import (
     join_club,
     leave_club,
     previous_book,
+    remove_club_book,
     remove_member,
     set_admin,
     undo_designation,
@@ -103,7 +110,7 @@ def _search(catalog: Catalog, q: str):
 
 def _when(club_book: ClubBook) -> str:
     """'Marzo 2025' for a book loaded by hand (its day is approximate), else the full day."""
-    moment = club_book.finished_at or club_book.started_at
+    moment = (club_book.finished_at or club_book.started_at).astimezone(clock.LOCAL)
     if club_book.is_history:
         return f"{MONTHS[moment.month - 1]} {moment.year}"
     return f"{moment.day} {MONTHS[moment.month - 1]} {moment.year}"
@@ -182,6 +189,7 @@ def club_page(
     elegido: str = "",
     q: str = "",
     relectura: str = "",
+    aviso: str = "",
     user: User = Depends(require_user),
     db: Session = Depends(get_db),
     catalog: Catalog = Depends(get_catalog),
@@ -206,7 +214,8 @@ def club_page(
         "catalog_down": False,
         "invite_url": f"{get_settings().base_url}/club/unirse/{club.invite_token}",
         "close_url": f"/club/{club.id}?vista={view}",
-        "today": datetime.now(UTC),
+        "today": clock.local_now(),
+        "saved_empty": aviso == "sinpuntaje",
     }
     my_reviews = {
         r.club_book_id: r
@@ -277,6 +286,14 @@ def club_page(
             cb.id == previous.id for cb in on_club
         )
         context["months"] = MONTHS
+        context["loaded_when"] = _when(on_club[0]) if hoja == "agregar" and on_club else ""
+        # What was already filled in survives "Elegir otro libro".
+        kept = {
+            key: value
+            for key, value in request.query_params.items()
+            if key in ("mes", "anio", "propuesto_por") or key.startswith("puntaje_")
+        }
+        context["kept"], context["kept_query"] = kept, urlencode(kept)
         context["this_year"] = context["today"].year
     elif hoja == "miembro" and admin:
         target = db.get(User, persona)
@@ -296,6 +313,7 @@ def club_page(
                     )
                 )
                 sheet = sheet_context(entry, reread_mode=relectura == "1" and entry is not None)
+                context["marks_read"] = entry is None or entry.state != "read"
             elif mine is not None and mine.entered_by_id == user.id:
                 entry = None  # already reviewed on their own: nothing to add
                 sheet = None
@@ -303,7 +321,7 @@ def club_page(
                 entry = mine  # maybe a score an admin entered for them
                 sheet = sheet_context(None)
                 moment = target_book.finished_at or target_book.started_at
-                sheet["read_date"] = moment.date()
+                sheet["read_date"] = moment.astimezone(clock.LOCAL).date()
             if sheet is not None:
                 context.update(sheet)
                 context.update(
@@ -383,6 +401,19 @@ async def add_history(
     return RedirectResponse(f"/club/{club.id}?vista=historial", status_code=303)
 
 
+@router.post("/club/{club_id}/libro/{club_book_id}/borrar")
+def delete_book(
+    club_id: int,
+    club_book_id: int,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    club = _admin_club(db, user, club_id)
+    remove_club_book(db, user, club, _club_book(db, club, club_book_id))
+    db.commit()
+    return RedirectResponse(f"/club/{club.id}?vista=historial", status_code=303)
+
+
 @router.post("/club/{club_id}/libro/{club_book_id}/resena")
 def review(
     club_id: int,
@@ -404,7 +435,7 @@ def review(
     is_open = current is not None and current.id == club_book.id
     try:
         stars = int(half_stars.strip()) if half_stars.strip() else None
-        save_club_review(
+        saved = save_club_review(
             db,
             user,
             club,
@@ -417,11 +448,14 @@ def review(
         )
     except PermissionError:
         raise HTTPException(status_code=403, detail="Ya reseñaste este libro") from None
+    except EmptyReview:
+        raise HTTPException(status_code=400, detail="Poné un puntaje o escribí algo.") from None
     except ValueError:
         raise HTTPException(status_code=400, detail="Reseña inválida") from None
     db.commit()
     view = "leyendo" if is_open else "historial"
-    return RedirectResponse(f"/club/{club.id}?vista={view}", status_code=303)
+    notice = "&aviso=sinpuntaje" if saved is None else ""
+    return RedirectResponse(f"/club/{club.id}?vista={view}{notice}", status_code=303)
 
 
 @router.post("/club/{club_id}/miembros/{user_id}/admin")

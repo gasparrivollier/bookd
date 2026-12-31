@@ -4,7 +4,7 @@
   <div class="card"><b>{{ summary.average | avg_stars }}</b><span class="muted">promedio del club</span></div>
   <div class="card"><b>{{ summary.months }}</b><span class="muted">mes{{ "" if summary.months == 1 else "es" }} leyendo</span></div>
 </div>
-{% macro ranking(title, items) %}
+{% macro ranking(title, items, empty="Todavía no hay libros con al menos dos puntajes.") %}
 <h2>{{ title }}</h2>
 {% for s in items %}
 <div class="row">
@@ -14,11 +14,11 @@
     {% if s.club_book.proposed_by %}<span class="muted">Propuso {{ s.club_book.proposed_by.first_name }}</span>{% endif %}</div>
 </div>
 {% else %}
-<p class="muted">Todavía no hay libros con al menos dos puntajes.</p>
+<p class="muted">{{ empty }}</p>
 {% endfor %}
 {% endmacro %}
 {{ ranking("Los más gustados", best) }}
-{{ ranking("Los menos gustados", worst) }}
+{% if best and not worst %}{{ ranking("Los menos gustados", worst, "Hacen falta más libros para comparar.") }}{% else %}{{ ranking("Los menos gustados", worst) }}{% endif %}
 {% if top.highest %}
 <h2>Entre ustedes</h2>
 <div class="card">

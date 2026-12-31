@@ -1,3 +1,4 @@
+{% if saved_empty %}<p class="notice" role="status">Guardado sin puntaje ni reseña: no cuenta para el club.</p>{% endif %}
 {% if current %}
 <div class="club-book">
   {% if current.book.cover_url %}<img class="cover" src="{{ current.book.cover_url }}" alt="" loading="lazy">

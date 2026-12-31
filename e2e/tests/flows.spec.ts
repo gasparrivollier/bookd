@@ -623,6 +623,39 @@ test('removing a book from the shelf asks first', async ({ browser }) => {
   await expect(remove).toHaveCount(0);
 });
 
+test('a sheet error keeps what was typed, and a shelf error stays in its place', async ({ browser }) => {
+  const page = await signIn(browser, 'Ivo');
+  await clubPicker(page);
+  await page.getByRole('link', { name: 'Cerrar' }).click();
+  await page.getByRole('link', { name: 'Historial' }).click();
+  await page.getByRole('link', { name: '+ Agregar un libro ya leído' }).click();
+  await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
+  await ready(page);
+  await page.getByPlaceholder('Buscá el libro').fill('rayuela');
+  await page.keyboard.press('Enter');
+  await page.getByRole('link', { name: /Rayuela/ }).click();
+  await expect(page.getByRole('button', { name: 'Agregar al historial' })).toBeVisible();
+  await ready(page);
+  await page.getByLabel(/Puntaje de/).selectOption('7');
+  await page.route('**/historial', async (route) => {
+    const headers = { ...route.request().headers() };
+    await route.continue({ headers, postData: 'ol_id=OL1W&mes=13&anio=2020' });
+  });
+  await page.getByRole('button', { name: 'Agregar al historial' }).click();
+  await expect(page.locator('.sheet').getByRole('alert')).toHaveText('Revisá el mes, el año y los puntajes');
+  await expect(page.getByLabel(/Puntaje de/)).toHaveValue('7');
+  await page.getByRole('link', { name: 'Cerrar' }).click();
+  await expect(page.locator('.sheet')).toHaveCount(0);
+
+  await openBook(page, 'rayuela', 'Rayuela');
+  await page.route('**/estado', async (route) => {
+    await route.continue({ postData: 'estado=nada' });
+  });
+  await page.getByRole('button', { name: 'Quiero leer' }).click();
+  await expect(page.locator('#shelf').getByRole('alert')).toHaveText('Estado inválido');
+  await expect(page.getByRole('heading', { name: 'Rayuela' })).toBeVisible();
+});
+
 test('club: going back to choose another book asks nothing', async ({ browser }) => {
   const page = await signIn(browser, 'Otra');
   await clubPicker(page);

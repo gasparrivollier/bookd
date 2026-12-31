@@ -186,7 +186,12 @@ def _follow_change(request: Request, handle: str, user: User, db: Session, *, ad
         raise HTTPException(status_code=400, detail="No podés seguirte a vos mismo") from None
     db.commit()
     if request.headers.get("HX-Request"):
-        context = {"owner": target, "following": add}
+        context = {
+            "owner": target,
+            "following": add,
+            "followers_count": followers_count(db, target),
+            "oob": True,
+        }
         return templates.TemplateResponse(request, "_follow_button.html", context)
     return RedirectResponse(f"/u/{target.handle}", status_code=303)
 

@@ -118,8 +118,9 @@ def rankings(db: Session, club: Club, limit: int = 3) -> tuple[list[BookScore], 
         if len(scores.get(b.id, [])) >= MIN_RATERS
     ]
     best_first = sorted(ranked, key=lambda s: -s.average)
-    best = best_first[:limit]
-    rest = best_first[limit:]
+    top = min(limit, (len(best_first) + 1) // 2)  # leave something for the other list
+    best = best_first[:top]
+    rest = best_first[top:]
     worst = sorted(rest, key=lambda s: s.average)[:limit]
     return best, worst
 

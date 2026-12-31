@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 
+from bookd import clock
 from bookd.models import ShelfEntry
 from bookd.text import fold
 
@@ -49,7 +50,11 @@ class ShelfView:
 
 
 def _read_on(entry: ShelfEntry) -> datetime:
-    return entry.read_at or entry.updated_at
+    return (entry.read_at or entry.updated_at).astimezone(clock.LOCAL)
+
+
+def _added_year(entry: ShelfEntry) -> int:
+    return entry.added_at.astimezone(clock.LOCAL).year
 
 
 def _passes_min(half_stars: float | None, choice: str) -> bool:
@@ -79,7 +84,7 @@ def build_view(
     is_read = estado == "read"
     ordered = sorted(entries, key=lambda e: e.added_at, reverse=True)
 
-    years_added = sorted({e.added_at.year for e in ordered}, reverse=True)
+    years_added = sorted({_added_year(e) for e in ordered}, reverse=True)
     years_read = sorted({_read_on(e).year for e in ordered}, reverse=True) if is_read else []
     authors = sorted({e.book.author for e in ordered if e.book.author}, key=fold)
     sorts = [(key, label) for key, label, tabs in SORTS if estado in tabs]
@@ -108,7 +113,7 @@ def build_view(
             return False
         if year_read is not None and _read_on(e).year != year_read:
             return False
-        if year_added is not None and e.added_at.year != year_added:
+        if year_added is not None and _added_year(e) != year_added:
             return False
         if author and e.book.author != author:
             return False
