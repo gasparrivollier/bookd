@@ -108,7 +108,7 @@ def load_club_history(db: Session, data: dict) -> LoadReport:
         for handle, user_id in db.execute(
             select(User.handle, User.id)
             .join(ClubMember, ClubMember.user_id == User.id)
-            .where(ClubMember.club_id == club.id)
+            .where(ClubMember.club_id == club.id, ClubMember.blocked_at.is_(None))
         )
     }
 

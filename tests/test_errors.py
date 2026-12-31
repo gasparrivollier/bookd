@@ -1,3 +1,7 @@
+import pytest
+from fastapi.testclient import TestClient
+
+
 def sign_in(client):
     client.get("/test/login", params={"email": "ana@example.com", "name": "Ana"})
 
@@ -38,3 +42,22 @@ def test_forbidden_club_action_is_html(client, db):
     join_club(db, ana, club.invite_token)
     response = client.post(f"/club/{club.id}/designar", data={"ol_id": "OL1W"})
     assert response.status_code == 403 and "Solo un admin puede hacer esto" in response.text
+
+
+@pytest.mark.parametrize("query", ["?error=access_denied", ""])
+def test_a_failed_google_sign_in_goes_back_to_the_login_page(client, query):
+    response = client.get(f"/auth/callback{query}", follow_redirects=False)
+    assert response.status_code == 303
+    assert response.headers["location"] == "/ingresar?error=1"
+    assert "No pudimos ingresar con Google" in client.get("/ingresar?error=1").text
+    assert "No pudimos ingresar con Google" not in client.get("/ingresar").text
+
+
+def test_an_unexpected_error_shows_a_friendly_page(app):
+    def boom():
+        raise RuntimeError("secret detail")
+
+    app.add_api_route("/boom", boom)
+    response = TestClient(app, raise_server_exceptions=False).get("/boom")
+    assert response.status_code == 500
+    assert "Algo salió mal" in response.text and "secret detail" not in response.text

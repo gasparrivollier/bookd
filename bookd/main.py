@@ -52,6 +52,20 @@ def create_app() -> FastAPI:
             headers=exc.headers,
         )
 
+    @app.exception_handler(Exception)
+    async def unexpected_error(request: Request, exc: Exception):
+        logging.getLogger(__name__).error("unhandled error", exc_info=exc)
+        signed_in = bool(request.scope.get("session", {}).get("user_id"))
+        return templates.TemplateResponse(
+            request,
+            "error.html",
+            {
+                "message": "Algo salió mal. Probá de nuevo.",
+                "active": "home" if signed_in else None,
+            },
+            status_code=500,
+        )
+
     @app.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}

@@ -1,3 +1,5 @@
+from datetime import date
+
 import pytest
 from sqlalchemy import func, select
 
@@ -75,3 +77,11 @@ def test_remove_entry(db, user, book):
     remove_entry(db, user, book)
     remove_entry(db, user, book)  # second call is a no-op
     assert count(db) == 0
+
+
+def test_marking_read_again_keeps_the_day_it_was_finished(db, user, book):
+    set_state(db, user, book, "read")
+    set_review(db, user, book, 8, "", finished_on=date(2024, 12, 31))
+    set_state(db, user, book, "reading")
+    entry = set_state(db, user, book, "read")
+    assert entry.read_at.date() == date(2024, 12, 31)

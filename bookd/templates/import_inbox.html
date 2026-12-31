@@ -35,7 +35,7 @@
   {% endif %}
   <div class="card-links">
     <form method="post" action="/importar/pendientes/{{ e.id }}/mantener"><button class="quiet">Dejar así</button></form>
-    <form method="post" action="/importar/pendientes/{{ e.id }}/quitar"><button class="quiet">Quitar</button></form>
+    <form method="post" action="/importar/pendientes/{{ e.id }}/quitar" onsubmit="return confirm('¿Quitar este libro importado? Se pierden su puntaje y reseña.')"><button class="quiet">Quitar</button></form>
   </div>
 </div>
 {% else %}

@@ -340,3 +340,14 @@ button.danger { color: #c0392b; }
 .sheet a.pick { display: block; text-decoration: none; color: var(--ink); }
 .cover.big.placeholder { padding: 14px; gap: 6px; font-size: 1.05rem; }
 .cover.big.placeholder span { font-size: .8rem; }
+
+/* The club's book picker: cover + text, and a sign that something is on its way. */
+.found { display: flex; gap: 12px; align-items: center; min-width: 0; }
+.found .cover { width: 44px; flex: none; }
+.found > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.found .muted { display: block; }
+.sheet .search.htmx-request .spinner { display: block; position: absolute; left: 14px; top: 50%; margin-top: -9px; }
+.sheet .search.htmx-request .ic { visibility: hidden; }
+.sheet a.pick.htmx-request { position: relative; opacity: .55; }
+.sheet a.pick.htmx-request::after { content: ""; position: absolute; right: 14px; top: 50%; margin-top: -9px; width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
+button:disabled { opacity: .55; cursor: progress; }

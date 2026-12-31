@@ -130,7 +130,7 @@ def member_stats(db: Session, club: Club) -> list[MemberStat]:
         db.execute(
             select(ClubMember, User)
             .join(User, User.id == ClubMember.user_id)
-            .where(ClubMember.club_id == club.id)
+            .where(ClubMember.club_id == club.id, ClubMember.blocked_at.is_(None))
             .order_by(ClubMember.is_admin.desc(), ClubMember.joined_at, ClubMember.id)
         )
     )

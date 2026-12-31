@@ -454,3 +454,13 @@ def test_0009_never_loads_anything_any_more(scratch, monkeypatch, tmp_path):
     assert _table_counts(engine) == (0, 0, 0, 0)
     with engine.connect() as conn:
         assert conn.execute(text("select version_num from alembic_version")).scalar_one() == "0009"
+
+
+def test_a_blocked_person_is_skipped_like_a_non_member(db, club):
+    member = db.scalar(select(ClubMember).where(ClubMember.user_id == _handle_id(db, "beto")))
+    member.blocked_at = datetime.now(UTC)
+    db.flush()
+
+    report = load_club_history(db, _data())
+
+    assert any("beto is not a member" in s for s in report.skipped)

@@ -479,7 +479,10 @@ test('back button is not trapped by the review sheet on the book page', async ({
   await ines.getByRole('link', { name: 'Editar reseña' }).click();
   await ines.getByRole('link', { name: 'Cerrar' }).click();
   await expect(ines.locator('.sheet')).toHaveCount(0);
+  await ready(ines);
+  ines.once('dialog', (dialog) => dialog.accept());
   await ines.getByRole('button', { name: 'Quitar de mi estantería' }).click();
+  await expect(ines.getByRole('button', { name: 'Quitar de mi estantería' })).toHaveCount(0);
   expect(ines.url()).toBe(bookUrl);
   await ines.goBack();
   await expect(ines.getByPlaceholder(/Buscá un libro/)).toBeVisible();
@@ -532,4 +535,113 @@ test('search shows a spinner while the results are on their way', async ({ brows
   expect(await ines.evaluate(() => sessionStorage.getItem('spinner'))).toBe('block');
   expect(await ines.evaluate(() => sessionStorage.getItem('dimmed'))).toBe('y');
   await expect(ines.locator('.search .spinner')).toBeHidden();
+});
+
+// htmx wires up what it swaps in a moment after showing it: acting before that reloads the page.
+async function ready(page: Page) {
+  await page.waitForFunction(() => !document.querySelector('.htmx-added, .htmx-settling, .htmx-request'));
+}
+
+async function clubPicker(page: Page) {
+  await page.getByRole('link', { name: /Club/ }).click();
+  await page.getByPlaceholder('Nombre del club').fill(`Picker ${run}`);
+  await page.getByRole('button', { name: 'Crear un club' }).click();
+  await page.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
+  await ready(page);
+  return page.getByPlaceholder('Buscá el libro');
+}
+
+async function designate(page: Page, query: string, title: RegExp) {
+  await page.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
+  await ready(page);
+  await page.getByPlaceholder('Buscá el libro').fill(query);
+  await page.keyboard.press('Enter');
+  await page.getByRole('link', { name: title }).click();
+  await expect(page.getByRole('button', { name: 'Designar', exact: true })).toBeVisible();
+  await ready(page);
+  await page.getByRole('button', { name: 'Designar', exact: true }).click();
+}
+
+test('club picker: shows that it is searching, then saving, and says when offline', async ({ browser }) => {
+  const page = await signIn(browser, 'Olga');
+  const box = await clubPicker(page);
+  await box.fill('!lento');
+  await box.press('Enter');
+  await expect(page.getByRole('status', { name: 'Buscando…' })).toBeVisible();
+  await page.getByRole('link', { name: /Rayuela/ }).click();
+  let release = () => {};
+  const held = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/designar', async (route) => { await held; await route.continue(); });
+  const button = page.getByRole('button', { name: 'Designar', exact: true });
+  await button.click();
+  await expect(button).toBeDisabled();
+  release();
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
+  await ready(page);
+  await page.context().setOffline(true);
+  await page.getByPlaceholder('Buscá el libro').fill('cien');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Sin conexión. Revisá internet y probá de nuevo.')).toBeVisible();
+});
+
+test('club: a wrong book can be undone, and the change asks first', async ({ browser }) => {
+  const page = await signIn(browser, 'Uma');
+  await clubPicker(page);
+  await page.getByRole('link', { name: 'Cerrar' }).click();
+  await designate(page, 'rayuela', /Rayuela/);
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  const questions: string[] = [];
+  page.on('dialog', (dialog) => { questions.push(dialog.message()); dialog.accept(); });
+  await designate(page, 'pedro', /Pedro Páramo/);
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await ready(page);
+  await page.getByRole('button', { name: 'Deshacer: volver a “Rayuela”' }).click();
+  await expect(page.getByRole('button', { name: /Deshacer/ })).toHaveCount(0);
+  await expect(page.getByText('Rayuela').first()).toBeVisible();
+  expect(questions).toEqual([
+    'Se cierra “Rayuela” y se abre “Pedro Páramo”. ¿Seguimos?',
+    '¿Sacar “Pedro Páramo” y volver a “Rayuela”? Las reseñas del club de “Pedro Páramo” se borran.',
+  ]);
+});
+
+test('removing a book from the shelf asks first', async ({ browser }) => {
+  const page = await signIn(browser, 'Quita');
+  await openBook(page, 'rayuela', 'Rayuela');
+  await page.getByRole('button', { name: 'Quiero leer' }).click();
+  const remove = page.getByRole('button', { name: 'Quitar de mi estantería' });
+  await expect(remove).toBeVisible();
+  await ready(page);
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await remove.click();
+  await expect(page.getByRole('button', { name: 'Quiero leer' })).toHaveAttribute('aria-pressed', 'true');
+  page.once('dialog', (dialog) => dialog.accept());
+  await remove.click();
+  await expect(remove).toHaveCount(0);
+});
+
+test('club: going back to choose another book asks nothing', async ({ browser }) => {
+  const page = await signIn(browser, 'Otra');
+  await clubPicker(page);
+  await page.getByRole('link', { name: 'Cerrar' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await designate(page, 'rayuela', /Rayuela/);
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await ready(page);
+  await page.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
+  await ready(page);
+  await page.getByPlaceholder('Buscá el libro').fill('pedro');
+  await page.keyboard.press('Enter');
+  await page.getByRole('link', { name: /Pedro Páramo/ }).click();
+  await expect(page.getByRole('button', { name: 'Designar', exact: true })).toBeVisible();
+  await ready(page);
+  const questions: string[] = [];
+  page.on('dialog', (dialog) => { questions.push(dialog.message()); dialog.dismiss(); });
+  await page.getByRole('link', { name: 'Elegir otro libro' }).click();
+  await expect(page.getByRole('link', { name: /Pedro Páramo/ })).toBeVisible();
+  expect(questions).toEqual([]);
 });

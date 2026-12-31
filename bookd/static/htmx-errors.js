@@ -9,3 +9,19 @@ document.addEventListener("DOMContentLoaded", () => {
     ];
   }
 });
+
+// A request that never got an answer (no connection) would otherwise do nothing at all.
+(function () {
+  function clear() {
+    document.querySelectorAll(".offline").forEach(function (n) { n.remove(); });
+  }
+  document.addEventListener("htmx:beforeRequest", clear);
+  document.addEventListener("htmx:sendError", function (e) {
+    clear();
+    var note = document.createElement("p");
+    note.className = "notice error offline";
+    note.setAttribute("role", "alert");
+    note.textContent = "Sin conexión. Revisá internet y probá de nuevo.";
+    e.detail.elt.parentNode.insertBefore(note, e.detail.elt);
+  });
+})();

@@ -28,6 +28,13 @@
 {% else %}
 <div class="empty">{{ icon("book-open") }}<p>Todavía no hay libro elegido.</p></div>
 {% endif %}
+{% if previous %}
+<form method="post" action="/club/{{ club.id }}/deshacer" hx-post="/club/{{ club.id }}/deshacer" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-disabled-elt="find button"
+      hx-confirm="¿Sacar “{{ current.book.title }}” y volver a “{{ previous.book.title }}”? Las reseñas del club de “{{ current.book.title }}” se borran.">
+  <input type="hidden" name="libro" value="{{ current.id }}">
+  <p><button class="quiet">Deshacer: volver a “{{ previous.book.title }}”</button></p>
+</form>
+{% endif %}
 {% if is_admin %}
 <p><a class="button" href="/club/{{ club.id }}?vista=leyendo&hoja=designar" hx-get="/club/{{ club.id }}?vista=leyendo&hoja=designar" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Designar el siguiente libro</a></p>
 {% endif %}

@@ -7,11 +7,20 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from bookd.auth import current_user, require_user
-from bookd.catalog import Catalog, CatalogUnavailable, get_catalog, save_book
+from bookd.catalog import (
+    BookHit,
+    Catalog,
+    CatalogUnavailable,
+    dedupe,
+    find_hit,
+    get_catalog,
+    save_book,
+)
 from bookd.club_reviews import review_progress, reviews_of, save_club_review
 from bookd.club_stats import book_average, club_summary, highlights, member_stats, rankings
 from bookd.clubs import (
     add_history_book,
+    block_member,
     club_books,
     club_members,
     create_club,
@@ -21,8 +30,10 @@ from bookd.clubs import (
     is_member,
     join_club,
     leave_club,
+    previous_book,
     remove_member,
     set_admin,
+    undo_designation,
     user_clubs,
 )
 from bookd.config import get_settings
@@ -73,19 +84,19 @@ def _member_by_id(db: Session, club: Club, raw: str) -> User | None:
 
 def _get_book(db: Session, catalog: Catalog, ol_id: str):
     try:
-        hit = catalog.get(ol_id)
+        hit = find_hit(db, catalog, ol_id)
     except CatalogUnavailable:
         raise HTTPException(status_code=503, detail="No pudimos cargar el libro ahora") from None
     if hit is None:
         raise HTTPException(status_code=404, detail="Libro no encontrado")
-    return save_book(db, hit)
+    return save_book(db, hit) if isinstance(hit, BookHit) else hit
 
 
 def _search(catalog: Catalog, q: str):
     if not q.strip():
         return [], False
     try:
-        return catalog.search(q), False
+        return dedupe(catalog.search(q)), False
     except CatalogUnavailable:
         return [], True
 
@@ -214,6 +225,7 @@ def club_page(
             total=total,
             my_review=my_reviews.get(current.id) if current else None,
             others=[r for r in everyone if r.user_id != user.id],
+            previous=previous_book(db, club) if admin and current else None,
         )
     elif view == "historial":
         rows = []
@@ -241,12 +253,29 @@ def club_page(
     if hoja in ("designar", "agregar") and admin:
         context["sheet"] = hoja
         context["results"], context["catalog_down"] = _search(catalog, q)
-        context["chosen"] = None
+        context["chosen"], context["pick_error"] = None, ""
         if elegido:
             try:
-                context["chosen"] = catalog.get(elegido)
+                context["chosen"] = find_hit(db, catalog, elegido)
+                if context["chosen"] is None:
+                    context["pick_error"] = "No pudimos cargar ese libro. Probá con otro resultado."
             except CatalogUnavailable:
-                context["catalog_down"] = True
+                context["pick_error"] = (
+                    "No pudimos cargar el libro ahora. Probá de nuevo en un rato."
+                )
+        chosen = context["chosen"]
+        on_club = [
+            cb
+            for cb in club_books(db, club)
+            if chosen is not None and cb.book.open_library_id == chosen.open_library_id
+        ]
+        is_current = current is not None and any(cb.id == current.id for cb in on_club)
+        context["chosen_is_current"] = is_current
+        context["chosen_read"] = bool(on_club) and not is_current
+        previous = previous_book(db, club)
+        context["chosen_is_previous"] = previous is not None and any(
+            cb.id == previous.id for cb in on_club
+        )
         context["months"] = MONTHS
         context["this_year"] = context["today"].year
     elif hoja == "miembro" and admin:
@@ -307,6 +336,22 @@ def designate(
     club = _admin_club(db, user, club_id)
     proposer = _member_by_id(db, club, propuesto_por)
     designate_book(db, user, club, _get_book(db, catalog, ol_id), proposed_by=proposer)
+    db.commit()
+    return RedirectResponse(f"/club/{club.id}", status_code=303)
+
+
+@router.post("/club/{club_id}/deshacer")
+def undo(
+    club_id: int,
+    libro: int = Form(...),
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    club = _admin_club(db, user, club_id)
+    try:
+        undo_designation(db, user, club, libro)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Ese cambio ya no se puede deshacer") from None
     db.commit()
     return RedirectResponse(f"/club/{club.id}", status_code=303)
 
@@ -412,6 +457,25 @@ def kick(
         raise HTTPException(status_code=404, detail="Persona no encontrada")
     try:
         remove_member(db, user, club, target)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=_member_error(error)) from None
+    db.commit()
+    return RedirectResponse(f"/club/{club.id}?vista=miembros", status_code=303)
+
+
+@router.post("/club/{club_id}/miembros/{user_id}/bloquear")
+def block(
+    club_id: int,
+    user_id: int,
+    user: User = Depends(require_user),
+    db: Session = Depends(get_db),
+):
+    club = _admin_club(db, user, club_id)
+    target = db.get(User, user_id)
+    if target is None:
+        raise HTTPException(status_code=404, detail="Persona no encontrada")
+    try:
+        block_member(db, user, club, target)
     except ValueError as error:
         raise HTTPException(status_code=400, detail=_member_error(error)) from None
     db.commit()
