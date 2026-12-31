@@ -1,4 +1,6 @@
-from bookd.catalog import BookHit
+import time
+
+from bookd.catalog import BookHit, CatalogUnavailable
 from bookd.text import fold
 
 BOOKS = [
@@ -8,12 +10,21 @@ BOOKS = [
 ]
 
 
+# Listed by `search` but unknown to `get`, like an entry the catalog dropped in between.
+VANISHING = BookHit("OL9W", "Libro que desaparece", "Nadie", None, 2000)
+
+
 class StaticCatalog:
     """Fixed catalog used when APP_ENV=test, so end-to-end runs never touch Open Library."""
 
     def search(self, query: str) -> list[BookHit]:
+        if query == "!caido":
+            raise CatalogUnavailable("down on purpose")
+        if query == "!lento":
+            time.sleep(2)
+            return list(BOOKS)
         needle = fold(query)
-        return [b for b in BOOKS if needle and needle in fold(b.title)]
+        return [b for b in [*BOOKS, VANISHING] if needle and needle in fold(b.title)]
 
     def get(self, open_library_id: str) -> BookHit | None:
         return next((b for b in BOOKS if b.open_library_id == open_library_id), None)
