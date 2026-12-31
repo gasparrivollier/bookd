@@ -34,7 +34,8 @@ def test_other_profile_goes_back_to_search(client, db, ana):
 def test_club_page_goes_back_to_club_list(client, db, ana):
     club = create_club(db, ana, "Jueves")
     db.commit()
-    assert back_href(client.get(f"/club/{club.id}").text) == "/club"
+    html = client.get(f"/club/{club.id}").text
+    assert 'href="/club">‹ Mis clubes</a>' in html
 
 
 @pytest.mark.parametrize("path", ["/importar", "/importar/pendientes"])

@@ -1,0 +1,15 @@
+{% for s in stats %}
+<div class="row">
+  <div class="grow">
+    <a class="title" href="/u/{{ s.user.handle }}">{{ s.user.first_name }}</a>
+    <div class="muted">@{{ s.user.handle }}</div>
+    <div class="muted">{{ s.reviews }} reseña{{ "" if s.reviews == 1 else "s" }} · propuso {{ s.proposed }} libro{{ "" if s.proposed == 1 else "s" }}</div>
+    <div>{% if s.average is not none %}<span class="avg">Promedio que da: ★ {{ s.average | avg_stars }}</span>{% else %}<span class="muted">Todavía no puntuó</span>{% endif %}</div>
+  </div>
+  {% if s.is_admin %}<span class="tag">Admin</span>{% endif %}
+  {% if is_admin %}<a class="button" href="/club/{{ club.id }}?vista=miembros&hoja=miembro&persona={{ s.user.id }}" aria-label="Administrar a {{ s.user.first_name }}">{{ icon("dots-three-vertical") }}</a>{% endif %}
+</div>
+{% endfor %}
+<h2>Invitar</h2>
+<p class="muted">Compartí este link para que otros se sumen:</p>
+<input type="text" readonly value="{{ invite_url }}" onclick="this.select()" aria-label="Link de invitación">

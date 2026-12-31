@@ -36,5 +36,5 @@ def test_forbidden_club_action_is_html(client, db):
     boss = upsert_google_user(db, "s9", "boss@example.com", "Boss")
     club = create_club(db, boss, "Jueves")
     join_club(db, ana, club.invite_token)
-    response = client.post(f"/club/{club.id}/libro", data={"ol_id": "OL1W"})
-    assert response.status_code == 403 and "Solo el admin elige el libro" in response.text
+    response = client.post(f"/club/{club.id}/designar", data={"ol_id": "OL1W"})
+    assert response.status_code == 403 and "Solo un admin puede hacer esto" in response.text

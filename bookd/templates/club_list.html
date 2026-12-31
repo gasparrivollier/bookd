@@ -1,10 +1,19 @@
 {% extends "base.html" %}
 {% from "_icons.html" import icon %}
-{% block title %}Club · Litterato{% endblock %}
+{% block title %}Mis clubes · Litterato{% endblock %}
 {% block content %}
-<h1>Club</h1>
-{% for club in clubs %}
-<div class="row"><a class="title" href="/club/{{ club.id }}">{{ club.name }}</a></div>
+<h1>Mis clubes</h1>
+{% for c in cards %}
+<a class="card club-card" href="/club/{{ c.club.id }}">
+  <strong class="title">{{ c.club.name }}</strong>
+  {% if c.current %}
+  <span class="muted">Leyendo: {{ c.current.book.title }}</span>
+  <span class="club-meta"><span>{{ c.reviewed }} de {{ c.total }} reseñas</span>
+    {% if c.mine %}<span class="tag ok">Ya reseñaste</span>{% else %}<span class="tag warn">Falta tu reseña</span>{% endif %}</span>
+  {% else %}
+  <span class="muted">Todavía no hay libro elegido</span>
+  {% endif %}
+</a>
 {% else %}
 <div class="empty">
   {{ icon("users-three") }}
@@ -15,6 +24,11 @@
 <h2>Crear un club</h2>
 <form method="post" action="/club/nuevo" class="card">
   <input type="text" name="nombre" maxlength="120" placeholder="Nombre del club" aria-label="Nombre del club" required>
-  <p><button class="primary">Crear club</button></p>
+  <p><button class="primary">Crear un club</button></p>
+</form>
+<h2>Unirme con un link</h2>
+<form method="post" action="/club/unirse" class="card">
+  <input type="text" name="link" placeholder="Pegá el link de invitación" aria-label="Link de invitación" required>
+  <p><button>Unirme con un link</button></p>
 </form>
 {% endblock %}

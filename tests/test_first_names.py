@@ -56,7 +56,7 @@ def test_club_pages_show_first_name_only(client, db):
     cb = designate_book(db, ana, club, save_book(db, BOOK))
     save_club_review(db, leo, club, cb, 8, "ok")
     html = client.get(f"/club/{club.id}").text
-    assert "elegido por Ana" in html and "Gutiérrez" not in html and "Pérez" not in html
+    assert "Designado por Ana" in html and "Gutiérrez" not in html and "Pérez" not in html
     assert ">Leo</strong>" in html
 
 
