@@ -4,7 +4,14 @@ from pathlib import Path
 import httpx
 import pytest
 
-from bookd.catalog import BookHit, CatalogUnavailable, OpenLibraryCatalog, save_book
+from bookd.catalog import (
+    BookHit,
+    CachedCatalog,
+    CatalogUnavailable,
+    OpenLibraryCatalog,
+    dedupe,
+    save_book,
+)
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures" / "openlibrary_search.json").read_text())
 
@@ -58,3 +65,23 @@ def test_save_book_is_idempotent(db):
     hit = BookHit("OL1W", "Rayuela", "Julio Cortázar", None, 1963)
     first, second = save_book(db, hit), save_book(db, hit)
     assert first.id == second.id
+
+
+def test_dedupe_keeps_the_entry_with_a_cover():
+    plain = BookHit("OL1W", "Rayuela", "Julio Cortázar", None, 1963)
+    covered = BookHit("OL2W", "RAYUELA", "Julio Cortazar", "https://example.com/c.jpg", 1970)
+    other = BookHit("OL3W", "Rayuela", "Otra Persona", None, 2000)
+    assert dedupe([plain, other, covered]) == [covered, other]
+
+
+def test_cached_catalog_asks_for_a_book_once():
+    class Counting:
+        calls = 0
+
+        def get(self, open_library_id):
+            self.calls += 1
+            return BookHit(open_library_id, "Rayuela", None, None, None)
+
+    inner = Counting()
+    cached = CachedCatalog(inner)
+    assert cached.get("OL1W") == cached.get("OL1W") and inner.calls == 1

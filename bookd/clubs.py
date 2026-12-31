@@ -8,6 +8,9 @@ from bookd.models import Book, Club, ClubBook, ClubMember, ClubReview, User
 
 MAX_NAME = 120
 
+# A blocked row stays in the table, but it is not a membership.
+ACTIVE = ClubMember.blocked_at.is_(None)
+
 
 def create_club(db: Session, admin: User, name: str) -> Club:
     name = name.strip()
@@ -25,7 +28,7 @@ def is_member(db: Session, user: User, club: Club) -> bool:
     return (
         db.scalar(
             select(ClubMember.id).where(
-                ClubMember.club_id == club.id, ClubMember.user_id == user.id
+                ClubMember.club_id == club.id, ClubMember.user_id == user.id, ACTIVE
             )
         )
         is not None
@@ -39,6 +42,7 @@ def is_admin(db: Session, user: User, club: Club) -> bool:
                 ClubMember.club_id == club.id,
                 ClubMember.user_id == user.id,
                 ClubMember.is_admin.is_(True),
+                ACTIVE,
             )
         )
         is not None
@@ -49,6 +53,13 @@ def join_club(db: Session, user: User, token: str) -> Club:
     club = db.scalar(select(Club).where(Club.invite_token == token))
     if club is None:
         raise LookupError("unknown invite")
+    blocked = db.scalar(
+        select(ClubMember.id).where(
+            ClubMember.club_id == club.id, ClubMember.user_id == user.id, ~ACTIVE
+        )
+    )
+    if blocked is not None:
+        raise LookupError("blocked from this club")
     if not is_member(db, user, club):
         db.add(ClubMember(club_id=club.id, user_id=user.id))
         db.flush()
@@ -60,7 +71,7 @@ def user_clubs(db: Session, user: User) -> list[Club]:
         db.scalars(
             select(Club)
             .join(ClubMember, ClubMember.club_id == Club.id)
-            .where(ClubMember.user_id == user.id)
+            .where(ClubMember.user_id == user.id, ACTIVE)
             .order_by(Club.name)
         )
     )
@@ -78,6 +89,34 @@ def current_book(db: Session, club: Club) -> ClubBook | None:
         .order_by(ClubBook.started_at.desc(), ClubBook.id.desc())
         .limit(1)
     )
+
+
+def previous_book(db: Session, club: Club) -> ClubBook | None:
+    """The book whose window the current one closed. Books loaded by hand never count."""
+    return db.scalar(
+        select(ClubBook)
+        .where(
+            ClubBook.club_id == club.id,
+            ClubBook.finished_at.is_not(None),
+            ClubBook.is_history.is_(False),
+        )
+        .order_by(ClubBook.finished_at.desc(), ClubBook.id.desc())
+        .limit(1)
+    )
+
+
+def undo_designation(db: Session, acting: User, club: Club, club_book_id: int) -> ClubBook:
+    """Drop the open book, with its club reviews, and reopen the one before it.
+    `club_book_id` must be the open one, so a repeated tap undoes only once."""
+    _require_admin(db, acting, club)
+    db.execute(select(Club.id).where(Club.id == club.id).with_for_update())
+    current, previous = current_book(db, club), previous_book(db, club)
+    if current is None or previous is None or current.id != club_book_id:
+        raise ValueError("there is nothing to undo")
+    db.delete(current)
+    previous.finished_at = None
+    db.flush()
+    return previous
 
 
 def past_books(db: Session, club: Club) -> list[ClubBook]:
@@ -107,7 +146,7 @@ def club_members(db: Session, club: Club) -> list[ClubMember]:
     return list(
         db.scalars(
             select(ClubMember)
-            .where(ClubMember.club_id == club.id)
+            .where(ClubMember.club_id == club.id, ACTIVE)
             .order_by(ClubMember.is_admin.desc(), ClubMember.joined_at, ClubMember.id)
         )
     )
@@ -115,7 +154,9 @@ def club_members(db: Session, club: Club) -> list[ClubMember]:
 
 def _membership(db: Session, user: User, club: Club) -> ClubMember | None:
     return db.scalar(
-        select(ClubMember).where(ClubMember.club_id == club.id, ClubMember.user_id == user.id)
+        select(ClubMember).where(
+            ClubMember.club_id == club.id, ClubMember.user_id == user.id, ACTIVE
+        )
     )
 
 
@@ -123,7 +164,7 @@ def _admin_count(db: Session, club: Club) -> int:
     return db.scalar(
         select(func.count())
         .select_from(ClubMember)
-        .where(ClubMember.club_id == club.id, ClubMember.is_admin.is_(True))
+        .where(ClubMember.club_id == club.id, ClubMember.is_admin.is_(True), ACTIVE)
     )
 
 
@@ -157,13 +198,26 @@ def remove_member(db: Session, acting: User, club: Club, target: User) -> None:
     db.flush()
 
 
+def block_member(db: Session, acting: User, club: Club, target: User) -> None:
+    """Take someone out and keep them out: the invite link refuses them from now on."""
+    _require_admin(db, acting, club)
+    member = _membership(db, target, club)
+    if member is None:
+        raise ValueError("that person is not in the club")
+    if member.is_admin and _admin_count(db, club) <= 1:
+        raise ValueError("the last admin cannot be removed")
+    member.is_admin = False
+    member.blocked_at = datetime.now(UTC)
+    db.flush()
+
+
 def leave_club(db: Session, user: User, club: Club) -> bool:
     """Leave the club. True when it was the only member, so the whole club was deleted."""
     member = _membership(db, user, club)
     if member is None:
         raise ValueError("you are not in this club")
     remaining = db.scalar(
-        select(func.count()).select_from(ClubMember).where(ClubMember.club_id == club.id)
+        select(func.count()).select_from(ClubMember).where(ClubMember.club_id == club.id, ACTIVE)
     )
     if remaining == 1:
         db.delete(club)  # books and reviews go with it (ON DELETE CASCADE)
@@ -190,10 +244,16 @@ def designate_book(
     current = current_book(db, club)
     if current is not None:
         if current.book_id == book.id:
-            if proposed_by is not None:
-                current.proposed_by_id = proposed_by.id
-                db.flush()
+            current.proposed_by_id = proposed_by.id if proposed_by else None
+            db.flush()
             return current
+        previous = previous_book(db, club)
+        if previous is not None and previous.book_id == book.id:
+            reopened = undo_designation(db, acting, club, current.id)
+            if proposed_by is not None:
+                reopened.proposed_by_id = proposed_by.id
+                db.flush()
+            return reopened
         current.finished_at = datetime.now(UTC)
     chosen = ClubBook(
         club_id=club.id,

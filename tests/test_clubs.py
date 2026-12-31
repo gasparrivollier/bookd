@@ -3,20 +3,26 @@ from sqlalchemy import func, select
 
 from bookd.auth import upsert_google_user
 from bookd.catalog import BookHit, save_book
-from bookd.club_reviews import review_progress, save_club_review
+from bookd.club_reviews import review_progress, reviews_of, save_club_review
+from bookd.club_stats import member_stats
 from bookd.clubs import (
     add_history_book,
+    block_member,
     club_books,
     club_members,
     create_club,
     current_book,
     designate_book,
     is_admin,
+    is_member,
     join_club,
     leave_club,
     past_books,
+    previous_book,
     remove_member,
     set_admin,
+    undo_designation,
+    user_clubs,
 )
 from bookd.models import ClubBook, ClubMember, ClubReview, ShelfEntry, User
 
@@ -316,3 +322,101 @@ def test_only_admins_load_history(db, admin, club):
 
 def is_member_of(db, user, club) -> bool:
     return any(m.user_id == user.id for m in club_members(db, club))
+
+
+# --- undoing a designation ---
+
+
+def two_books(db):
+    return save_book(db, RAYUELA), save_book(db, PARAMO)
+
+
+def rows(db, club):
+    return list(db.scalars(select(ClubBook).where(ClubBook.club_id == club.id)))
+
+
+def test_undo_reopens_the_previous_book_with_its_reviews(db, admin, club):
+    a, b = two_books(db)
+    first = designate_book(db, admin, club, a, proposed_by=admin)
+    save_club_review(db, admin, club, first, 8, "bien")
+    wrong = designate_book(db, admin, club, b)
+    reopened = undo_designation(db, admin, club, wrong.id)
+    assert reopened.id == first.id and reopened.finished_at is None
+    assert reopened.proposed_by_id == admin.id and review_progress(db, reopened) == (1, 1)
+    assert [r.id for r in rows(db, club)] == [first.id]
+    with pytest.raises(ValueError):
+        undo_designation(db, admin, club, wrong.id)
+
+
+def test_designating_the_previous_book_again_does_not_duplicate_it(db, admin, club):
+    a, b = two_books(db)
+    first = designate_book(db, admin, club, a, proposed_by=admin)
+    designate_book(db, admin, club, b)
+    again = designate_book(db, admin, club, a)
+    assert again.id == first.id and again.finished_at is None
+    assert again.proposed_by_id == admin.id and len(rows(db, club)) == 1
+
+
+def test_undo_never_reopens_a_history_book(db, admin, club):
+    a, b = two_books(db)
+    add_history_book(db, admin, club, a, None, 3, 2025, {})
+    current = designate_book(db, admin, club, b)
+    assert previous_book(db, club) is None
+    with pytest.raises(ValueError):
+        undo_designation(db, admin, club, current.id)
+    assert current_book(db, club).id == current.id and len(rows(db, club)) == 2
+
+
+def test_only_an_admin_can_undo(db, admin, club):
+    a, b = two_books(db)
+    leo = person(db, 2)
+    join_club(db, leo, club.invite_token)
+    designate_book(db, admin, club, a)
+    current = designate_book(db, admin, club, b)
+    with pytest.raises(PermissionError):
+        undo_designation(db, leo, club, current.id)
+
+
+def test_redesignating_the_current_book_can_clear_the_proposer(db, admin, club):
+    a, _ = two_books(db)
+    designate_book(db, admin, club, a, proposed_by=admin)
+    assert designate_book(db, admin, club, a).proposed_by_id is None
+
+
+# --- blocking ---
+
+
+def test_removed_can_return_but_blocked_cannot(db, admin, club):
+    token = club.invite_token
+    leo = person(db, 2)
+    join_club(db, leo, token)
+    remove_member(db, admin, club, leo)
+    join_club(db, leo, token)
+    assert is_member(db, leo, club)
+    block_member(db, admin, club, leo)
+    with pytest.raises(LookupError):
+        join_club(db, leo, token)
+    assert not is_member(db, leo, club) and club.invite_token == token
+    assert [m.user_id for m in club_members(db, club)] == [admin.id]
+    assert user_clubs(db, leo) == []
+
+
+def test_blocked_member_keeps_reviews_but_is_not_counted(db, admin, club):
+    a, _ = two_books(db)
+    leo = person(db, 2)
+    join_club(db, leo, club.invite_token)
+    current = designate_book(db, admin, club, a)
+    save_club_review(db, leo, club, current, 8, None)
+    block_member(db, admin, club, leo)
+    assert review_progress(db, current) == (0, 1)
+    assert len(reviews_of(db, current)) == 1
+    assert [s.user.id for s in member_stats(db, club)] == [admin.id]
+
+
+def test_the_last_admin_cannot_be_blocked_and_blocked_rows_do_not_keep_a_club(db, admin, club):
+    with pytest.raises(ValueError):
+        block_member(db, admin, club, admin)
+    leo = person(db, 2)
+    join_club(db, leo, club.invite_token)
+    block_member(db, admin, club, leo)
+    assert leave_club(db, admin, club) is True

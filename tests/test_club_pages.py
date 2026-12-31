@@ -388,3 +388,107 @@ def test_club_review_sheet_uses_half_star_radios_and_keeps_saved_values(client, 
     assert "Mmm" in page and "Editar mi reseña" in page
     sheet = client.get(f"/club/{club.id}?hoja=resena").text
     assert 'name="half_stars" value="7" checked' in sheet and "Mmm" in sheet
+
+
+PARAMO = BookHit("OL2W", "Pedro Páramo", "Juan Rulfo", None, 1955)
+
+
+def two_designated(db, ana):
+    club = create_club(db, ana, "Jueves")
+    first = designate_book(db, ana, club, save_book(db, RAYUELA))
+    second = designate_book(db, ana, club, save_book(db, PARAMO))
+    return club, first, second
+
+
+def test_leyendo_offers_to_undo_with_a_confirmation(client, db, ana):
+    club, _, second = two_designated(db, ana)
+    html = client.get(f"/club/{club.id}").text
+    assert "Deshacer: volver a “Rayuela”" in html and "hx-confirm=" in html
+    response = client.post(
+        f"/club/{club.id}/deshacer", data={"libro": str(second.id)}, follow_redirects=False
+    )
+    assert response.headers["location"] == f"/club/{club.id}"
+    html = client.get(f"/club/{club.id}").text
+    assert "Rayuela" in html and "Deshacer" not in html
+    again = client.post(f"/club/{club.id}/deshacer", data={"libro": str(second.id)})
+    assert again.status_code == 400
+
+
+def test_designate_sheet_confirms_and_warns_about_books_already_read(client, db, ana, catalog):
+    catalog.books = [RAYUELA, PARAMO]
+    club = create_club(db, ana, "Jueves")
+    url = f"/club/{club.id}?hoja=designar"
+    empty = client.get(f"{url}&elegido=OL1W").text
+    assert "Se cierra la lectura actual" not in empty and "hx-confirm" not in empty
+    designate_book(db, ana, club, save_book(db, RAYUELA))
+    designate_book(db, ana, club, save_book(db, PARAMO))
+    sheet = client.get(f"{url}&elegido=OL1W").text
+    assert "El club ya leyó este libro" in sheet and "hx-confirm=" in sheet
+
+
+# --- the book picker says what happened ---
+
+
+def test_picker_says_when_nothing_is_found(client, db, ana, catalog):
+    club = create_club(db, ana, "Jueves")
+    html = client.get(f"/club/{club.id}?hoja=designar&q=zzzz").text
+    assert "No encontramos nada para “zzzz”. Probá con otras palabras." in html
+
+
+def test_picker_says_when_the_chosen_book_cannot_be_loaded(client, db, ana, catalog):
+    catalog.books = [RAYUELA]
+    club = create_club(db, ana, "Jueves")
+    url = f"/club/{club.id}?hoja=designar&q=rayuela"
+    gone = client.get(f"{url}&elegido=OL404W").text
+    assert "No pudimos cargar ese libro. Probá con otro resultado." in gone
+    assert "elegido=OL1W" in gone
+    catalog.down = True
+    down = client.get(f"/club/{club.id}?hoja=designar&elegido=OL1W").text
+    assert "No pudimos cargar el libro ahora. Probá de nuevo en un rato." in down
+    assert "No pudimos buscar" not in down
+
+
+def test_picker_shows_cover_and_year_and_merges_repeats(client, db, ana, catalog):
+    catalog.books = [
+        RAYUELA,
+        BookHit("OL7W", "RAYUELA", "julio cortázar", "https://example.com/r.jpg", 1970),
+    ]
+    club = create_club(db, ana, "Jueves")
+    html = client.get(f"/club/{club.id}?hoja=designar&q=rayuela").text
+    assert "elegido=OL7W" in html and "elegido=OL1W" not in html
+    assert '<img class="cover" src="https://example.com/r.jpg"' in html and "1970" in html
+
+
+def test_a_saved_book_can_be_designated_while_the_catalog_is_down(client, db, ana, catalog):
+    club = create_club(db, ana, "Jueves")
+    save_book(db, RAYUELA)
+    catalog.down = True
+    response = client.post(
+        f"/club/{club.id}/designar", data={"ol_id": "OL1W"}, follow_redirects=False
+    )
+    assert response.status_code == 303
+    sheet = client.get(f"/club/{club.id}?hoja=designar&elegido=OL1W").text
+    assert 'name="ol_id" value="OL1W"' in sheet
+
+
+# --- blocking ---
+
+
+def test_admin_blocks_a_member_who_then_cannot_come_back(client, db, ana):
+    club = create_club(db, ana, "Jueves")
+    leo = upsert_google_user(db, "test-leo@example.com", "leo@example.com", "Leo")
+    join_club(db, leo, club.invite_token)
+    sheet = client.get(f"/club/{club.id}?vista=miembros&hoja=miembro&persona={leo.id}").text
+    assert "Bloquear del club" in sheet and "Puede volver a entrar con el link." in sheet
+    assert "no puede volver a entrar" in sheet
+    client.post(f"/club/{club.id}/miembros/{leo.id}/bloquear")
+    sign_in(client, db, "leo@example.com", "Leo")
+    assert client.get(f"/club/unirse/{club.invite_token}").status_code == 404
+    assert client.get(f"/club/{club.id}").status_code == 404
+
+
+def test_a_member_cannot_block(client, db, ana):
+    club = create_club(db, ana, "Jueves")
+    sign_in(client, db, "leo@example.com", "Leo")
+    client.get(f"/club/unirse/{club.invite_token}")
+    assert client.post(f"/club/{club.id}/miembros/{ana.id}/bloquear").status_code == 403

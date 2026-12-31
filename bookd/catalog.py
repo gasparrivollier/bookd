@@ -219,6 +219,7 @@ class CachedCatalog:
     def __init__(self, inner: Catalog, ttl: float = 600.0, max_size: int = 500):
         self.inner, self.ttl, self.max_size = inner, ttl, max_size
         self._searches: dict[str, tuple[float, list[BookHit]]] = {}
+        self._books: dict[str, tuple[float, BookHit]] = {}
 
     def search(self, query: str) -> list[BookHit]:
         key = fold(query.strip())
@@ -232,7 +233,15 @@ class CachedCatalog:
         return hits
 
     def get(self, open_library_id: str) -> BookHit | None:
-        return self.inner.get(open_library_id)
+        cached = self._books.get(open_library_id)
+        if cached and time.monotonic() - cached[0] < self.ttl:
+            return cached[1]
+        hit = self.inner.get(open_library_id)  # a miss or an outage is never cached
+        if hit is not None:
+            if len(self._books) >= self.max_size:
+                self._books.pop(next(iter(self._books)))
+            self._books[open_library_id] = (time.monotonic(), hit)
+        return hit
 
     def by_isbn(self, isbn: str) -> BookHit | None:
         return self.inner.by_isbn(isbn)
@@ -280,3 +289,19 @@ def save_book(db: Session, hit: BookHit) -> Book:
         db.add(book)
         db.flush()
     return book
+
+
+def dedupe(hits: list[BookHit]) -> list[BookHit]:
+    """One entry per title and author, in the same order: the first with a cover, if any."""
+    kept: dict[tuple[str, str], BookHit] = {}
+    for hit in hits:
+        key = (fold(hit.title), fold(hit.author or ""))
+        if key not in kept or (hit.cover_url and not kept[key].cover_url):
+            kept[key] = hit
+    return list(kept.values())
+
+
+def find_hit(db: Session, catalog: Catalog, open_library_id: str) -> Book | BookHit | None:
+    """The book we already saved, else what the catalog knows. Raises CatalogUnavailable."""
+    book = db.scalar(select(Book).where(Book.open_library_id == open_library_id))
+    return book if book is not None else catalog.get(open_library_id)

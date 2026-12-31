@@ -146,11 +146,15 @@ def review_progress(db: Session, club_book: ClubBook) -> tuple[int, int]:
         .select_from(ClubReview)
         .join(
             ClubMember,
-            (ClubMember.user_id == ClubReview.user_id) & (ClubMember.club_id == club_book.club_id),
+            (ClubMember.user_id == ClubReview.user_id)
+            & (ClubMember.club_id == club_book.club_id)
+            & ClubMember.blocked_at.is_(None),
         )
         .where(ClubReview.club_book_id == club_book.id, _HAS_CONTENT)
     )
     members = db.scalar(
-        select(func.count()).select_from(ClubMember).where(ClubMember.club_id == club_book.club_id)
+        select(func.count())
+        .select_from(ClubMember)
+        .where(ClubMember.club_id == club_book.club_id, ClubMember.blocked_at.is_(None))
     )
     return reviewed, members
