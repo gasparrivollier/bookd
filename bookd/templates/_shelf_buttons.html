@@ -11,7 +11,8 @@
     {% endfor %}
   </form>
   {% if entry %}
-  <form method="post" action="/libro/{{ book.open_library_id }}/estado" hx-post="/libro/{{ book.open_library_id }}/estado" hx-target="#shelf" hx-swap="outerHTML">
+  <form method="post" action="/libro/{{ book.open_library_id }}/estado" hx-post="/libro/{{ book.open_library_id }}/estado" hx-target="#shelf" hx-swap="outerHTML"
+        hx-confirm="¿Quitar de tu estantería? Se borran tu puntaje, tu reseña y las lecturas anteriores.">
     <button name="estado" value="none" class="quiet">Quitar de mi estantería</button>
   </form>
   {% endif %}
