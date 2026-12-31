@@ -97,7 +97,7 @@ def club_books(db: Session, club: Club) -> list[ClubBook]:
         db.scalars(
             select(ClubBook)
             .where(ClubBook.club_id == club.id)
-            .order_by(when.desc(), ClubBook.id.desc())
+            .order_by(ClubBook.finished_at.is_(None).desc(), when.desc(), ClubBook.id.desc())
         )
     )
 

@@ -168,6 +168,7 @@ def club_page(
     hoja: str = "",
     libro: int = 0,
     persona: int = 0,
+    elegido: str = "",
     q: str = "",
     relectura: str = "",
     user: User = Depends(require_user),
@@ -240,6 +241,12 @@ def club_page(
     if hoja in ("designar", "agregar") and admin:
         context["sheet"] = hoja
         context["results"], context["catalog_down"] = _search(catalog, q)
+        context["chosen"] = None
+        if elegido:
+            try:
+                context["chosen"] = catalog.get(elegido)
+            except CatalogUnavailable:
+                context["catalog_down"] = True
         context["months"] = MONTHS
         context["this_year"] = context["today"].year
     elif hoja == "miembro" and admin:

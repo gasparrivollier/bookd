@@ -13,10 +13,12 @@
     <input type="search" name="q" value="{{ q }}" placeholder="Buscá el libro">
   </form>
   {% if catalog_down %}<p class="notice">No pudimos buscar libros ahora. Probá de nuevo en un rato.</p>{% endif %}
-  {% for book in results %}
-  <form class="card" method="post" action="/club/{{ club.id }}/{{ 'designar' if sheet == 'designar' else 'historial' }}" hx-post="/club/{{ club.id }}/{{ 'designar' if sheet == 'designar' else 'historial' }}" hx-target="main" hx-select="main" hx-swap="outerHTML">
-    <strong>{{ book.title }}</strong><div class="muted">{{ book.author or "Autor desconocido" }}</div>
-    <input type="hidden" name="ol_id" value="{{ book.open_library_id }}">
+  {% if chosen %}
+  {% set action = "designar" if sheet == "designar" else "historial" %}
+  <form class="card" method="post" action="/club/{{ club.id }}/{{ action }}" hx-post="/club/{{ club.id }}/{{ action }}" hx-target="main" hx-select="main" hx-swap="outerHTML">
+    <strong>{{ chosen.title }}</strong><div class="muted">{{ chosen.author or "Autor desconocido" }}</div>
+    <a class="muted" href="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-get="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Elegir otro libro</a>
+    <input type="hidden" name="ol_id" value="{{ chosen.open_library_id }}">
     <label>¿Quién lo propuso?
       <select name="propuesto_por"><option value="">Sin definir</option>
         {% for m in members %}<option value="{{ m.user_id }}">{{ m.user.first_name }}</option>{% endfor %}</select></label>
@@ -35,7 +37,13 @@
     {% endif %}
     <button class="primary full">{{ "Designar" if sheet == "designar" else "Agregar al historial" }}</button>
   </form>
+  {% else %}
+  {% for book in results %}
+  <a class="card pick" href="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&elegido={{ book.open_library_id }}&q={{ q | urlencode }}" hx-get="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&elegido={{ book.open_library_id }}&q={{ q | urlencode }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">
+    <strong>{{ book.title }}</strong><div class="muted">{{ book.author or "Autor desconocido" }}</div>
+  </a>
   {% endfor %}
+  {% endif %}
 </div>
 {% elif sheet == "miembro" %}
 <div class="dim"></div>
