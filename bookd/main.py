@@ -23,9 +23,10 @@ def error_fragment(request: Request, message: str, status_code: int, headers=Non
         in_sheet or request.headers.get("HX-Target") not in (None, "", "main")
     ):
         return None
-    extra = {**(headers or {}), "HX-Reswap": "beforeend"}
+    # Reselect: a target with its own hx-select (the shelf filters) would drop the message.
+    extra = {**(headers or {}), "HX-Reswap": "beforeend", "HX-Reselect": ".inline-error"}
     if in_sheet:
-        extra |= {"HX-Retarget": "#sheet-form", "HX-Reselect": ".inline-error"}
+        extra["HX-Retarget"] = "#sheet-form"
     return templates.TemplateResponse(
         request,
         "_inline_error.html",
