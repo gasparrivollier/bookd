@@ -419,4 +419,11 @@ def test_the_last_admin_cannot_be_blocked_and_blocked_rows_do_not_keep_a_club(db
     leo = person(db, 2)
     join_club(db, leo, club.invite_token)
     block_member(db, admin, club, leo)
+    club_id = club.id
     assert leave_club(db, admin, club) is True
+    db.flush()
+    db.expire_all()
+    assert (
+        db.scalar(select(func.count()).select_from(ClubMember).where(ClubMember.club_id == club_id))
+        == 0
+    )

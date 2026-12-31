@@ -13,7 +13,7 @@
   <div class="grab"></div>
   <a class="close" href="{{ close_url }}" aria-label="Cerrar" hx-get="{{ close_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Cerrar</a>
   <span class="title">{{ "Designar el siguiente libro" if sheet == "designar" else "Agregar un libro ya leído" }}</span>
-  {% if sheet == "designar" and current %}<p class="muted">Se cierra la lectura actual y se abre la de este libro.</p>{% endif %}
+  {% if sheet == "designar" and current and not (chosen_is_previous or chosen_is_current) %}<p class="muted">Se cierra la lectura actual y se abre la de este libro.</p>{% endif %}
   <form class="search" method="get" action="/club/{{ club.id }}" role="search" hx-get="/club/{{ club.id }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">
     <span class="spinner" role="status" aria-label="Buscando…"></span>
     <input type="hidden" name="vista" value="{{ view }}"><input type="hidden" name="hoja" value="{{ sheet }}">

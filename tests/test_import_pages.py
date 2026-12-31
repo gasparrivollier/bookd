@@ -210,3 +210,8 @@ def test_profile_shows_import_link_and_pending_notice_only_to_the_owner(client, 
     other = upsert_google_user(db, "s-pg3", "other3@example.com", "Other")
     html = client.get(f"/u/{other.handle}").text
     assert 'href="/importar"' not in html and "por vincular" not in html
+
+
+def test_removing_from_the_inbox_asks_first(client, db, ana):
+    pending_entry(db, ana)
+    assert "return confirm(" in client.get("/importar/pendientes").text
