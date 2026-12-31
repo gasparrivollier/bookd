@@ -1,6 +1,6 @@
 <div class="stat-grid">
-  <div class="card"><b>{{ summary.books }}</b><span class="muted">libros</span></div>
-  <div class="card"><b>{{ summary.reviews }}</b><span class="muted">reseñas</span></div>
+  <div class="card"><b>{{ summary.books }}</b><span class="muted">libro{{ "" if summary.books == 1 else "s" }}</span></div>
+  <div class="card"><b>{{ summary.reviews }}</b><span class="muted">reseña{{ "" if summary.reviews == 1 else "s" }}</span></div>
   <div class="card"><b>{{ summary.average | avg_stars }}</b><span class="muted">promedio del club</span></div>
   <div class="card"><b>{{ summary.months }}</b><span class="muted">mes{{ "" if summary.months == 1 else "es" }} leyendo</span></div>
 </div>
@@ -10,7 +10,7 @@
 <div class="row">
   {% if s.club_book.book.cover_url %}<img class="cover" src="{{ s.club_book.book.cover_url }}" alt="" loading="lazy">{% else %}<div class="cover placeholder" style="--h:{{ s.club_book.book.title | cover_hue }}"><b>{{ s.club_book.book.title }}</b>{% if s.club_book.book.author %}<span>{{ s.club_book.book.author }}</span>{% endif %}</div>{% endif %}
   <div class="grow"><a class="title" href="/libro/{{ s.club_book.book.open_library_id }}">{{ s.club_book.book.title }}</a>
-    <span class="avg">★ {{ s.average | avg_stars }}</span> <span class="muted">({{ s.raters }})</span>
+    <div><span class="avg">★ {{ s.average | avg_stars }}</span> <span class="muted">({{ s.raters }})</span></div>
     {% if s.club_book.proposed_by %}<span class="muted">Propuso {{ s.club_book.proposed_by.first_name }}</span>{% endif %}</div>
 </div>
 {% else %}

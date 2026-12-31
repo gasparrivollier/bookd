@@ -8,7 +8,7 @@
     <a class="diary-row" href="/libro/{{ r.book.open_library_id }}">
       <span class="day">{{ r.read_at.day }}</span>
       {% if r.book.cover_url %}<img class="cover" src="{{ r.book.cover_url }}" alt="" loading="lazy">
-      {% else %}<span class="cover placeholder" aria-hidden="true"></span>{% endif %}
+      {% else %}<span class="cover placeholder" style="--h:{{ r.book.title | cover_hue }}" aria-hidden="true"><b>{{ r.book.title }}</b></span>{% endif %}
       <span class="info">
         <span class="title">{{ r.book.title }}</span>
         <span class="muted">{{ r.book.author or "Autor desconocido" }}</span>

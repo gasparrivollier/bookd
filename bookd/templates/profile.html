@@ -27,7 +27,7 @@
   <h1>{{ owner.first_name }}</h1>
   <div class="handle">@{{ owner.handle }}</div>
   <div class="stats">
-    <div><b>{{ read_count }}</b><span>leídos</span></div>
+    <div><b>{{ read_count }}</b><span>leído{{ "" if read_count == 1 else "s" }}</span></div>
     <div><b>{{ reading_count }}</b><span>leyendo</span></div>
     <a href="/u/{{ owner.handle }}/siguiendo"><b>{{ following_count }}</b><span>siguiendo</span></a>
     {% include "_followers_stat.html" %}
@@ -39,7 +39,7 @@
 {% endif %}
 <nav class="tabs" aria-label="Estantería">
   {% for key, label in tabs %}
-  <a href="?estado={{ key }}" class="{% if key == estado %}on{% endif %}">{{ label }}</a>
+  <a href="?estado={{ key }}" {% if key == estado %}class="on" aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>
 {% if estado == "diario" %}

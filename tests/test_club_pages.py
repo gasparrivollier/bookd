@@ -192,7 +192,7 @@ def test_historial_lists_books_with_exact_average_and_tags(client, db, ana):
     )
     designate_book(db, ana, club, save_book(db, BookHit("OL2W", "Pedro Páramo", None, None, None)))
     page = client.get(f"/club/{club.id}?vista=historial").text
-    assert "4.25" in page and "(2)" in page and "cargado a mano" in page and "Marzo 2025" in page
+    assert "4,25" in page and "(2)" in page and "cargado a mano" in page and "mar 2025" in page
     assert "Propuso Leo" in page and "Sin puntajes" in page and "Designó" not in page
     assert page.index("Pedro Páramo") < page.index("Rayuela") < page.index("Dune")
     assert "Ya reseñaste" in page  # Rayuela, scored on Ana's behalf
@@ -262,7 +262,7 @@ def test_admin_adds_a_book_already_read_with_scores(client, db, ana, catalog):
     assert response.headers["location"] == f"/club/{club.id}?vista=historial"
     assert db.scalar(select(func.count()).select_from(ClubReview)) == 1
     page = client.get(f"/club/{club.id}?vista=historial").text
-    assert "4.5" in page and "Falta tu reseña" not in page
+    assert "4,5" in page and "Falta tu reseña" not in page
 
 
 @pytest.mark.parametrize("mes", ["0", "13", "x", ""])
@@ -309,7 +309,7 @@ def test_members_tab_shows_numbers_and_admin_actions(client, db, ana):
     add_history_book(db, ana, club, save_book(db, RAYUELA), ana, 3, 2025, {ana.id: 9})
     page = client.get(f"/club/{club.id}?vista=miembros").text
     assert "Admin" in page and "1 reseña" in page and "propuso 1 libro" in page
-    assert "Promedio que da: ★ 4.5" in page and "Todavía no puntuó" in page
+    assert "Promedio que da: ★ 4,5" in page and "Todavía no puntuó" in page
     sheet = client.get(f"/club/{club.id}?vista=miembros&hoja=miembro&persona={leo.id}").text
     assert "Hacer admin" in sheet and "Sacar del club" in sheet
 
@@ -350,7 +350,7 @@ def test_resumen_has_exact_numbers_and_rankings(client, db, ana):
     join_club(db, leo, club.invite_token)
     add_history_book(db, ana, club, save_book(db, RAYUELA), leo, 3, 2025, {ana.id: 9, leo.id: 8})
     page = client.get(f"/club/{club.id}?vista=resumen").text
-    assert "4.25" in page and "Los más gustados" in page and "Rayuela" in page
+    assert "4,25" in page and "Los más gustados" in page and "Rayuela" in page
     assert "Los menos gustados" in page
 
 

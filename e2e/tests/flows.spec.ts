@@ -224,7 +224,7 @@ test('back button, heart next to the stars, and general rating with the number o
   await eva.locator('label[for="hs10"]').click();
   await eva.getByText('Favorito').click();
   await eva.getByRole('button', { name: 'Guardar' }).click();
-  await expect(eva.locator('.general-rating')).toContainText(/★ \d\.\d \(\d+\)/);
+  await expect(eva.locator('.general-rating')).toContainText(/★ \d(,\d+)? \(\d+\)/);
   await expect(eva.locator('.fav-mark')).toBeVisible();
   // A second, non-favorite book so the shelf has something to filter out.
   await openBook(eva, 'pedro', 'Pedro Páramo');
@@ -262,7 +262,7 @@ test('browse profiles through Siguiendo and Seguidores', async ({ browser }) => 
   await expect(gus.getByRole('heading', { name: 'Siguiendo' })).toBeVisible();
   await gus.getByRole('link', { name: /^Fran/ }).click();
   await expect(gus.getByRole('heading', { name: 'Fran', exact: true })).toBeVisible();
-  await gus.getByRole('link', { name: /seguidores/ }).click();
+  await gus.getByRole('link', { name: /seguidor/ }).click();
   await expect(gus.getByRole('heading', { name: 'Seguidores' })).toBeVisible();
   await expect(gus.getByRole('link', { name: /^Gus/ })).toBeVisible();
   await gus.getByRole('link', { name: 'Volver' }).click();
@@ -423,10 +423,10 @@ test('club: a second admin, history with scores, a late review and leaving', asy
   await friend.getByLabel(/Puntaje de Hugo/).selectOption('9');
   await friend.getByLabel(/Puntaje de Iris/).selectOption('8');
   await friend.getByRole('button', { name: 'Agregar al historial' }).click();
-  await expect(friend.getByText('★ 4.25')).toBeVisible();
+  await expect(friend.getByText('★ 4,25')).toBeVisible();
   await expect(friend.getByText('cargado a mano')).toBeVisible();
   await friend.getByRole('link', { name: 'Resumen' }).click();
-  await expect(friend.getByText('4.25').first()).toBeVisible();
+  await expect(friend.getByText('4,25').first()).toBeVisible();
 
   // A member who was left without a score adds a late review: it stays out of the shelf.
   const late = await signIn(browser, 'Jana');
@@ -656,6 +656,49 @@ test('a sheet error keeps what was typed, and a shelf error stays in its place',
   await expect(page.getByRole('heading', { name: 'Rayuela' })).toBeVisible();
 });
 
+test('a sheet takes the focus, keeps it, and closes with Escape or the backdrop', async ({ browser }) => {
+  const page = await signIn(browser, 'Foco');
+  await clubPicker(page);
+  const dialog = page.getByRole('dialog');
+  const inside = () => page.evaluate(() => !!document.activeElement?.closest('.sheet'));
+  await expect.poll(inside).toBe(true);
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press('Tab');
+    expect(await inside()).toBe(true);
+  }
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await expect(dialog).toBeVisible();
+  await page.locator('.dim').click({ position: { x: 10, y: 10 } });
+  await expect(dialog).toHaveCount(0);
+});
+
+test('club picker: catalog down and a vanished book are explained', async ({ browser }) => {
+  const page = await signIn(browser, 'Caida');
+  const box = await clubPicker(page);
+  await box.fill('!caido');
+  await box.press('Enter');
+  await expect(page.getByText('No pudimos buscar libros ahora.')).toBeVisible();
+  await page.getByPlaceholder('Buscá el libro').fill('desaparece');
+  await page.keyboard.press('Enter');
+  await page.getByRole('link', { name: /Libro que desaparece/ }).click();
+  await expect(page.getByRole('alert')).toContainText('No pudimos cargar ese libro');
+});
+
+test('at 320px every profile tab fits and long titles do not widen the page', async ({ browser }) => {
+  const page = await signIn(browser, 'Angosto');
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.getByRole('link', { name: /Perfil/ }).click();
+  // Not 1: the tab strip clips the last tab's 1px underline overlap vertically.
+  await expect(page.getByRole('link', { name: 'Diario' })).toBeInViewport({ ratio: 0.95 });
+  await page.getByRole('link', { name: /Club/ }).click();
+  await page.getByPlaceholder('Nombre del club').fill('x'.repeat(100));
+  await page.getByRole('button', { name: 'Crear un club' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 test('club: going back to choose another book asks nothing', async ({ browser }) => {
   const page = await signIn(browser, 'Otra');
   await clubPicker(page);
@@ -677,4 +720,20 @@ test('club: going back to choose another book asks nothing', async ({ browser })
   await page.getByRole('link', { name: 'Elegir otro libro' }).click();
   await expect(page.getByRole('link', { name: /Pedro Páramo/ })).toBeVisible();
   expect(questions).toEqual([]);
+});
+
+test('in a sheet Tab moves as usual through the rating stars', async ({ browser }) => {
+  const page = await signIn(browser, 'Teclas');
+  await openBook(page, 'rayuela', 'Rayuela');
+  await ready(page);
+  await page.getByRole('button', { name: 'Leído' }).click();
+  await expect(page.locator('.sheet')).toBeVisible();
+  await ready(page);
+  const name = () => page.evaluate(() => (document.activeElement as HTMLInputElement).name);
+  await page.locator('.sheet .close').focus();
+  await page.keyboard.press('Tab');
+  expect(await name()).toBe('half_stars');
+  await page.keyboard.press('Tab');
+  // A radio group is one Tab stop: the next one is outside the stars.
+  expect(await name()).not.toBe('half_stars');
 });

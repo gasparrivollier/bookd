@@ -2,7 +2,7 @@
    It swaps <main> in place, so opening, closing and saving never add a stop to the back button. #}
 {% from "_icons.html" import icon %}
 <div class="dim"></div>
-<form id="sheet-form" class="sheet" method="post" hx-headers='{"X-Form-Errors": "inline"}' action="{{ sheet_action }}" aria-label="Reseña de {{ book.title }}"
+<form id="sheet-form" class="sheet" role="dialog" aria-modal="true" method="post" hx-headers='{"X-Form-Errors": "inline"}' action="{{ sheet_action }}" aria-label="Reseña de {{ book.title }}"
       hx-post="{{ sheet_action }}" hx-target="main" hx-select="main" hx-swap="outerHTML">
   <div class="grab"></div>
   <a class="close" href="{{ sheet_close }}" aria-label="Cerrar"

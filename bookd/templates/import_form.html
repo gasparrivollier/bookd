@@ -3,7 +3,6 @@
 {% block title %}Importar desde Goodreads · Litterato{% endblock %}
 {% block back %}{% from "_back.html" import back %}{{ back("/perfil") }}{% endblock %}
 {% block content %}
-<a class="back" href="/perfil">{{ icon("arrow-left") }} Perfil</a>
 <h1>Importar desde Goodreads</h1>
 {% if active_job %}
 <p class="notice">Ya tenés una importación en curso. <a href="/importar/{{ active_job.id }}">Ver cómo va</a></p>
