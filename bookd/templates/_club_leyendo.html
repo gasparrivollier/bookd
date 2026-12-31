@@ -1,7 +1,7 @@
 {% if current %}
 <div class="club-book">
   {% if current.book.cover_url %}<img class="cover" src="{{ current.book.cover_url }}" alt="" loading="lazy">
-  {% else %}<div class="cover placeholder">{{ current.book.title }}</div>{% endif %}
+  {% else %}<div class="cover placeholder" style="--h:{{ current.book.title | cover_hue }}"><b>{{ current.book.title }}</b>{% if current.book.author %}<span>{{ current.book.author }}</span>{% endif %}</div>{% endif %}
   <div>
     <a class="title" href="/libro/{{ current.book.open_library_id }}">{{ current.book.title }}</a>
     <div class="muted">{{ current.book.author or "Autor desconocido" }}</div>

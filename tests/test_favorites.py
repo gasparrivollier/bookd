@@ -129,6 +129,14 @@ def test_tile_shows_general_rating_with_users_when_sorting_by_it(client, db, ana
     assert "4.5 (2)" not in client.get("/perfil", params={"estado": "read"}).text
 
 
+def test_cover_hue_is_stable_and_spread_over_the_wheel():
+    from bookd.templating import cover_hue
+
+    assert cover_hue("Rayuela") == cover_hue("Rayuela")
+    assert all(0 <= cover_hue(t) < 360 for t in ("", "a", "Rayuela", "Cien años de soledad"))
+    assert len({cover_hue(f"Libro {n}") for n in range(30)}) > 10
+
+
 @pytest.mark.parametrize(
     ("value", "shown"),
     [
@@ -204,3 +212,10 @@ def test_followed_reviews_show_the_heart_after_the_stars(client, db, ana):
     follow(db, ana, leo)
     html = client.get("/libro/OL1W").text
     assert html.index("★★★★") < html.index("fav-inline")
+
+
+def test_a_book_without_cover_gets_a_generated_one_with_title_and_author(client, db, ana, catalog):
+    catalog.books = [BookHit("OL7W", "Libro sin tapa", "Autora Inventada", None, 2001)]
+    html = client.get("/buscar", params={"q": "sin tapa"}).text
+    assert 'class="cover placeholder"' in html and "--h:" in html
+    assert "Libro sin tapa" in html and "Autora Inventada" in html

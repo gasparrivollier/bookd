@@ -117,11 +117,35 @@ def test_composite_survives_one_source_down_but_not_both():
         CompositeCatalog(Stub(down=True), Stub(down=True)).search("q")
 
 
+def test_get_borrows_a_cover_from_the_other_source_when_missing():
+    bare = BookHit("OL9W", "Dune", "Frank Herbert", None, 1965)
+    other = BookHit("GB9", "dune", "Frank Herbert", "https://c/gb.jpg", None)
+    unrelated = BookHit("GB8", "Dune Messiah", "Frank Herbert", "https://c/x.jpg", None)
+    ol, gb = Stub(by_id=bare), Stub([unrelated, other])
+    got = CompositeCatalog(ol, gb).get("OL9W")
+    assert got == BookHit("OL9W", "Dune", "Frank Herbert", "https://c/gb.jpg", 1965)
+
+
+def test_get_does_not_search_again_when_the_cover_is_there():
+    hit = BookHit("OL9W", "Dune", "Frank Herbert", "https://c/ol.jpg", None)
+    ol, gb = Stub(by_id=hit), Stub([])
+    assert CompositeCatalog(ol, gb).get("OL9W") == hit and gb.calls == 0
+
+
+def test_get_keeps_the_book_without_cover_when_nobody_has_one_or_the_other_is_down():
+    bare = BookHit("GB9", "Dune", "Frank Herbert", None, None)
+    nothing = Stub([BookHit("OL1", "Dune", "Frank Herbert", None, None)])
+    assert CompositeCatalog(nothing, Stub(by_id=bare)).get("GB9") == bare
+    assert CompositeCatalog(Stub(down=True), Stub(by_id=bare)).get("GB9") == bare
+
+
 def test_composite_get_routes_by_prefix_and_isbn_falls_back():
-    ol, gb = Stub(by_id="OL"), Stub(by_id="GB")
+    ol_hit = BookHit("OL1W", "Uno", None, "https://c/ol.jpg", None)
+    gb_hit = BookHit("GBabc", "Dos", None, "https://c/gb.jpg", None)
+    ol, gb = Stub(by_id=ol_hit), Stub(by_id=gb_hit)
     composite = CompositeCatalog(ol, gb)
-    assert composite.get("GBabc") == "GB" and ol.calls == 0
-    assert composite.get("OL1W") == "OL" and gb.calls == 1
+    assert composite.get("GBabc") == gb_hit and ol.calls == 0
+    assert composite.get("OL1W") == ol_hit and gb.calls == 1
     assert CompositeCatalog(Stub(), Stub(hits(1, "GB"))).by_isbn("1").open_library_id == "GB0"
 
 

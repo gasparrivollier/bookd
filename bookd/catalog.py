@@ -1,6 +1,6 @@
 import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import lru_cache
 from typing import Protocol
 
@@ -178,8 +178,22 @@ class CompositeCatalog:
         return hits + [e for e in extra if not any(_same_hit(e, h) for h in hits)]
 
     def get(self, open_library_id: str) -> BookHit | None:
-        source = self.secondary if open_library_id.startswith(GOOGLE_PREFIX) else self.primary
-        return source.get(open_library_id)
+        from_google = open_library_id.startswith(GOOGLE_PREFIX)
+        source, other = (
+            (self.secondary, self.primary) if from_google else (self.primary, self.secondary)
+        )
+        hit = source.get(open_library_id)
+        if hit is None or hit.cover_url:
+            return hit
+        # Neither source has every cover: borrow it from the same book in the other one.
+        try:
+            candidates = other.search(f"{hit.title} {hit.author or ''}".strip())
+        except CatalogUnavailable:
+            return hit
+        for candidate in candidates:
+            if candidate.cover_url and _same_hit(candidate, hit):
+                return replace(hit, cover_url=candidate.cover_url)
+        return hit
 
     def by_isbn(self, isbn: str) -> BookHit | None:
         try:

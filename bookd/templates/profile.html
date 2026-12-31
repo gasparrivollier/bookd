@@ -115,7 +115,7 @@
   {% for e in entries %}
   <a class="tile" href="/libro/{{ e.book.open_library_id }}">
     {% if e.book.cover_url %}<img class="cover" src="{{ e.book.cover_url }}" alt="{{ e.book.title }}" loading="lazy">
-    {% else %}<div class="cover placeholder">{{ e.book.title }}</div>{% endif %}
+    {% else %}<div class="cover placeholder" style="--h:{{ e.book.title | cover_hue }}"><b>{{ e.book.title }}</b>{% if e.book.author %}<span>{{ e.book.author }}</span>{% endif %}</div>{% endif %}
     {% set general_bar = view.sort == "general" and general.get(e.book_id) %}
     {% set rate_bar = estado == "read" and not general_bar and (e.half_stars or e.favorite) %}
     {% if general_bar %}<span class="rate general" title="Rating general (usuarios)">★ {{ (general[e.book_id] / 2) | avg_stars }} ({{ general_n[e.book_id] }})</span>

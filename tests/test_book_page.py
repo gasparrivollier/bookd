@@ -43,7 +43,7 @@ def test_unsaved_book_with_catalog_down_is_503_with_message(client, catalog, ana
 def test_book_page_missing_author_and_cover_shows_placeholders(client, catalog, ana):
     catalog.books = [BookHit("OL2W", "Sin datos", None, None, None)]
     html = client.get("/libro/OL2W").text
-    assert "Autor desconocido" in html and "Sin portada" in html
+    assert "Autor desconocido" in html and 'class="cover big placeholder"' in html
 
 
 def test_state_change_saves_book_and_returns_buttons_fragment(client, catalog, db, ana):
