@@ -172,7 +172,8 @@ def test_full_load_creates_books_club_books_reviews_and_entries(db, club):
         ("OLINV3W", "beto"): 10,
     }
     review = reviews[("OLINV1W", "ana")]
-    assert review.late is False
+    assert review.late is True  # OLINV1W is a history book
+    assert reviews[("OLINV3W", "beto")].late is False  # the open one
     assert review.entered_by_id is None
     assert review.read_at == NOON["2026-03-10"]
 
@@ -237,6 +238,18 @@ def test_existing_personal_entries_open_book_updated_history_untouched(db, club)
     )
 
 
+def test_open_book_marks_a_want_entry_as_read(db, club):
+    beto = db.scalar(select(User).where(User.handle == "beto"))
+    book = Book(open_library_id="OLINV3W", title="Ya estaba")
+    db.add(book)
+    db.flush()
+    entry = ShelfEntry(user_id=beto.id, book_id=book.id, state="want")
+    db.add(entry)
+    db.flush()
+    load_club_history(db, _data())
+    assert (entry.state, entry.half_stars, entry.read_at) == ("read", 10, NOON["2026-05-12"])
+
+
 def test_existing_club_review_is_replaced(db, club):
     load_club_history(db, _data())
     review = db.scalar(
@@ -247,13 +260,13 @@ def test_existing_club_review_is_replaced(db, club):
         .where(Book.open_library_id == "OLINV1W")
     )
     review.half_stars = 6
-    review.late = True
+    review.late = False
     db.flush()
 
     load_club_history(db, _data())
 
     db.refresh(review)
-    assert (review.half_stars, review.late) == (2, False)
+    assert (review.half_stars, review.late) == (2, True)
 
 
 def test_unknown_handles_are_skipped(db, club):

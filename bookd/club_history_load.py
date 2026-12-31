@@ -144,7 +144,7 @@ def load_club_history(db: Session, data: dict) -> LoadReport:
                 db.add(review)
                 report.created_reviews += 1
             review.half_stars = half_stars
-            review.late = False
+            review.late = not is_open  # a history book's window is long closed
             review.entered_by_id = None
             review.read_at = session_at
 
@@ -167,6 +167,10 @@ def load_club_history(db: Session, data: dict) -> LoadReport:
                 )
                 report.created_entries += 1
             elif is_open:
+                # Same as saving a review for the open book from the club screen.
                 entry.half_stars = half_stars
+                if entry.state != "read":
+                    entry.state = "read"
+                    entry.read_at = entry.read_at or session_at
             db.flush()
     return report
