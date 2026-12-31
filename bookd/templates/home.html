@@ -18,7 +18,7 @@
       {% if item.kind != "finished" %}a su estantería{% endif %}
     </span>
   </div>
-  <a class="button mini" href="/libro/{{ item.book.open_library_id }}" aria-label="Ver {{ item.book.title }}">{{ icon("plus") }}</a>
+  <a class="button mini" href="/libro/{{ item.book.open_library_id }}" aria-label="Ver {{ item.book.title }}">{{ icon("caret-right") }}</a>
 </div>
 {% else %}
 <div class="empty">

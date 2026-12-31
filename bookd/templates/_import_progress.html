@@ -9,8 +9,8 @@
   {% else %}
   <div class="card">
     <h2>Listo</h2>
-    <p><strong>{{ job.shelf_read }}</strong> leídos · <strong>{{ job.shelf_reading }}</strong> leyendo · <strong>{{ job.shelf_want }}</strong> quiero leer</p>
-    <p class="muted">{{ job.matched }} encontrados en el catálogo{% if job.existing %} · {{ job.existing }} ya estaban{% endif %}{% if job.skipped %} · {{ job.skipped }} omitidos{% endif %}</p>
+    <p><strong>{{ job.shelf_read }}</strong> leído{{ "" if job.shelf_read == 1 else "s" }} · <strong>{{ job.shelf_reading }}</strong> leyendo · <strong>{{ job.shelf_want }}</strong> quiero leer</p>
+    <p class="muted">{{ job.matched }} encontrado{{ "" if job.matched == 1 else "s" }} en el catálogo{% if job.existing %} · {{ job.existing }} ya estaban{% endif %}{% if job.skipped %} · {{ job.skipped }} omitidos{% endif %}</p>
   </div>
   {% if job.pending %}
   <a class="notice" href="/importar/pendientes">{{ job.pending }} libro{{ "" if job.pending == 1 else "s" }} para vincular. Revisalos</a>

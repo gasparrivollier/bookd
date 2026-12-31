@@ -23,11 +23,12 @@ def cover_hue(title: str) -> int:
 
 
 def format_average(value: float | None) -> str:
-    """An average as a number, never rounded to half a star: 1-2 decimals (4.0, 4.25, 4.33)."""
+    """An average as a number, never rounded to half a star: up to 2 decimals, no spare zeros,
+    with a comma (4 · 4,5 · 4,33)."""
     if value is None:
         return "—"
     shown = f"{Decimal(str(value)).quantize(Decimal('0.01'), ROUND_HALF_UP):.2f}"
-    return shown[:-1] if shown.endswith("0") else shown
+    return shown.rstrip("0").rstrip(".").replace(".", ",")
 
 
 avg_stars = format_average  # filter name used by the templates

@@ -92,7 +92,7 @@ def test_profile_stats_link_to_both_lists_and_count_followers(client, db, ana, p
     html = client.get("/perfil").text
     assert f'href="/u/{ana.handle}/siguiendo"' in html
     assert f'href="/u/{ana.handle}/seguidores"' in html
-    assert re.search(r"<b>1</b><span>seguidores</span>", html)
+    assert re.search(r"<b>1</b><span>seguidor</span>", html)
     assert re.search(r"<b>1</b><span>siguiendo</span>", html)
     other = client.get(f"/u/{leo.handle}").text
     assert f'href="/u/{leo.handle}/seguidores"' in other

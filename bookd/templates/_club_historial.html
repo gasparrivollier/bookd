@@ -1,8 +1,8 @@
 {% for row in rows %}
 <div class="row">
   <a href="/libro/{{ row.cb.book.open_library_id }}">
-    {% if row.cb.book.cover_url %}<img class="cover" src="{{ row.cb.book.cover_url }}" alt="" loading="lazy">
-    {% else %}<div class="cover placeholder" style="--h:{{ row.cb.book.title | cover_hue }}"><b>{{ row.cb.book.title }}</b>{% if row.cb.book.author %}<span>{{ row.cb.book.author }}</span>{% endif %}</div>{% endif %}
+    {% if row.cb.book.cover_url %}<img class="cover" src="{{ row.cb.book.cover_url }}" alt="{{ row.cb.book.title }}" loading="lazy">
+    {% else %}<div class="cover placeholder" role="img" aria-label="{{ row.cb.book.title }}" style="--h:{{ row.cb.book.title | cover_hue }}"><b>{{ row.cb.book.title }}</b>{% if row.cb.book.author %}<span>{{ row.cb.book.author }}</span>{% endif %}</div>{% endif %}
   </a>
   <div class="grow">
     <a class="title" href="/libro/{{ row.cb.book.open_library_id }}">{{ row.cb.book.title }}</a>

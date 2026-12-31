@@ -60,7 +60,7 @@ def test_history_has_a_remove_button_and_the_sheet_says_it_is_loaded(client, db,
     add_history_book(db, ana, club, book, None, 3, 2020, {})
     assert "Se borran sus reseñas del club" in client.get(f"/club/{club.id}?vista=historial").text
     sheet = client.get(f"/club/{club.id}?vista=historial&hoja=agregar&elegido=OL1W").text
-    assert "Ya está en el historial (marzo 2020)." in sheet
+    assert "Ya está en el historial (mar 2020)." in sheet
     with pytest.raises(ValueError):
         add_history_book(db, ana, club, book, None, 3, 2020, {})
 

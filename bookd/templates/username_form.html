@@ -8,7 +8,7 @@
 {% if error %}<p class="notice error" role="alert">{{ error }}</p>{% endif %}
 <form class="card" method="post" action="/perfil/usuario">
   <label for="usuario">Usuario</label>
-  <input id="usuario" name="usuario" value="{{ value }}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="21" required>
+  <input type="text" id="usuario" name="usuario" value="{{ value }}" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="21" required>
   <p class="muted">De 3 a 20 letras minúsculas, números o guion bajo. Si cambiás de usuario, los enlaces a tu perfil anterior siguen funcionando.</p>
   <p><button class="primary">Guardar</button></p>
 </form>

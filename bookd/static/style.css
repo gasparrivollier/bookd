@@ -5,18 +5,18 @@
 /* Palette "Biblioteca". Colours live only here. */
 :root {
   --bg: #F4F6F3; --card: #FFFFFF; --ink: #14231C; --muted: #5D6E65;
-  --line: #D9E0DB; --accent: #2F6B4F; --accent-ink: #FFFFFF; --star: #E0A526;
+  --line: #D9E0DB; --accent: #2F6B4F; --accent-ink: #FFFFFF; --star: #A87400;
   --radius: 14px; color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --bg: #0F1714; --card: #17221D; --ink: #E4EBE6; --muted: #8A9B92;
-    --line: #25332C; --accent: #5FB38A; --accent-ink: #0F1714; color-scheme: dark;
+    --line: #25332C; --accent: #5FB38A; --accent-ink: #0F1714; --star: #E0A526; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0F1714; --card: #17221D; --ink: #E4EBE6; --muted: #8A9B92;
-  --line: #25332C; --accent: #5FB38A; --accent-ink: #0F1714; color-scheme: dark;
+  --line: #25332C; --accent: #5FB38A; --accent-ink: #0F1714; --star: #E0A526; color-scheme: dark;
 }
 
 * { box-sizing: border-box; }
@@ -351,3 +351,49 @@ button.danger { color: #c0392b; }
 .sheet a.pick.htmx-request { position: relative; opacity: .55; }
 .sheet a.pick.htmx-request::after { content: ""; position: absolute; right: 14px; top: 50%; margin-top: -9px; width: 18px; height: 18px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: spin .7s linear infinite; }
 button:disabled { opacity: .55; cursor: progress; }
+
+/* Long words never widen a page or a panel. */
+h1, h2, .title, .rev, strong, .muted, .card a { overflow-wrap: anywhere; }
+.club-head, .club-book > div, .grow { min-width: 0; }
+
+/* Panels sit above the three-dot menus. */
+body:has(.sheet) .more { z-index: 1; }
+
+/* 44px touch targets. */
+.sheet .close { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+.club-head .back-link { display: inline-flex; align-items: center; min-height: 44px; }
+.row a.title, .club-book a.title { display: inline-block; padding: 10px 0; margin: -6px 0; }
+.mini { min-height: 44px; min-width: 44px; }
+.rating-clear label { display: inline-block; padding: 10px 0; }
+
+fieldset { border: 0; margin: 8px 0; padding: 0; min-width: 0; }
+legend { padding: 0; margin-bottom: 4px; font-weight: 600; font-size: .9rem; }
+.score-row span { min-width: 0; overflow-wrap: anywhere; }
+.score-row select { flex: none; width: 10em; }
+
+.card > p:first-child { margin-top: 0; }
+.card > p:last-child { margin-bottom: 0; }
+
+/* The star over a cover keeps the bright colour: it sits on a dark gradient in both themes. */
+.tile .rate:not(.general) { color: #E0A526; }
+
+/* Small generated covers: the title is clamped, never cut from the top. */
+.cover.placeholder b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; flex: none; }
+.row .cover.placeholder, .feed-cover .cover.placeholder { padding: 4px; font-size: .6rem; }
+.row .cover.placeholder span, .feed-cover .cover.placeholder span { display: none; }
+.diary-row .cover.placeholder { display: flex; padding: 3px; font-size: .5rem; background: linear-gradient(160deg, hsl(var(--h, 150) 38% 38%), hsl(var(--h, 150) 40% 24%)); }
+
+@media (max-width: 420px) {
+  .tabs { gap: 0; }
+  .tabs a { flex: 1 1 auto; text-align: center; padding: 10px 4px; font-size: .85rem; }
+}
+@media (max-width: 340px) {
+  .tabs a { padding: 10px 2px; font-size: .78rem; }
+}
+
+/* Wide screens: the tab bar is as wide as the content. */
+.tabbar { max-width: 560px; margin: 0 auto; }
+
+.sheet:focus { outline: none; }  /* focused only so keys stay inside it */
+.date-select select { padding-left: 8px; padding-right: 4px; }
+.date-select.two { grid-template-columns: 3fr 2fr; }

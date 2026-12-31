@@ -3,7 +3,6 @@
 {% block title %}Por vincular · Litterato{% endblock %}
 {% block back %}{% from "_back.html" import back %}{{ back("/perfil") }}{% endblock %}
 {% block content %}
-<a class="back" href="/perfil">{{ icon("arrow-left") }} Perfil</a>
 <h1>Por vincular</h1>
 {% if aviso == "duplicado" %}
 <p class="notice">Como ya lo tenías en tu estantería, dejamos ese y quitamos el importado.</p>

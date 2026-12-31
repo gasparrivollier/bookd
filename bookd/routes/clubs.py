@@ -48,7 +48,7 @@ from bookd.db import get_db
 from bookd.diary import MONTHS
 from bookd.models import Club, ClubBook, ClubReview, ShelfEntry, User
 from bookd.review_sheet import parse_finish_date, sheet_context
-from bookd.templating import templates
+from bookd.templating import day, templates
 
 router = APIRouter()
 
@@ -109,11 +109,11 @@ def _search(catalog: Catalog, q: str):
 
 
 def _when(club_book: ClubBook) -> str:
-    """'Marzo 2025' for a book loaded by hand (its day is approximate), else the full day."""
-    moment = (club_book.finished_at or club_book.started_at).astimezone(clock.LOCAL)
+    """'mar 2025' for a book loaded by hand (its day is approximate), else the full day."""
+    moment = club_book.finished_at or club_book.started_at
     if club_book.is_history:
-        return f"{MONTHS[moment.month - 1]} {moment.year}"
-    return f"{moment.day} {MONTHS[moment.month - 1]} {moment.year}"
+        return day(moment).split(" ", 1)[1]
+    return day(moment)
 
 
 @router.get("/club")
