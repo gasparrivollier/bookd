@@ -116,7 +116,7 @@ def downgrade() -> None:
     # Loses data that 0007 cannot hold: late reviews and reviews entered by an admin (the
     # personal ones still live in shelf_entries), who proposed each book, the extra admins,
     # clubs left without members (deleted, as 0007 needs an admin for every club), and the
-    # club link of reviews written after 0008 (shelf_entries.club_id is no longer updated).
+    # club link of reviews written once club reviews stop writing shelf_entries.club_id.
     op.add_column("clubs", sa.Column("admin_id", sa.Integer(), nullable=True))
     op.execute(
         """

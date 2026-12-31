@@ -13,32 +13,29 @@ from alembic import command
 from bookd.config import get_settings
 from bookd.models import Base
 
-SCRATCH = "bookd_scratch1"
 ALEMBIC_DIR = Path(__file__).resolve().parent.parent / "alembic"
 
 
-def _server_url() -> str:
-    return get_settings().database_url.rsplit("/", 1)[0]
-
-
-def _drop_create(url: str, create: bool) -> None:
-    admin = create_engine(url + "/postgres", isolation_level="AUTOCOMMIT")
+def _drop_create(server: str, name: str, create: bool) -> None:
+    admin = create_engine(server + "/postgres", isolation_level="AUTOCOMMIT")
     with admin.connect() as conn:
-        conn.execute(text(f'drop database if exists "{SCRATCH}" with (force)'))
+        conn.execute(text(f'drop database if exists "{name}" with (force)'))
         if create:
-            conn.execute(text(f'create database "{SCRATCH}"'))
+            conn.execute(text(f'create database "{name}"'))
     admin.dispose()
 
 
 @pytest.fixture
 def scratch(monkeypatch):
     """A throwaway database that alembic (through get_settings) points at."""
-    server = _server_url()
-    url = f"{server}/{SCRATCH}"
-    _drop_create(server, create=True)
+    server, test_db = get_settings().database_url.rsplit("/", 1)
+    # Named after this session's test database, so parallel sessions do not collide.
+    name = f"{test_db}_migration"
+    url = f"{server}/{name}"
+    _drop_create(server, name, create=True)
     monkeypatch.setenv("DATABASE_URL", url)
     get_settings.cache_clear()
-    assert get_settings().database_url.endswith(f"/{SCRATCH}")
+    assert get_settings().database_url.endswith(f"/{name}")
     cfg = Config()
     cfg.set_main_option("script_location", str(ALEMBIC_DIR))
     engine = create_engine(url)
@@ -48,7 +45,7 @@ def scratch(monkeypatch):
         engine.dispose()
         monkeypatch.undo()
         get_settings.cache_clear()
-        _drop_create(server, create=False)
+        _drop_create(server, name, create=False)
 
 
 def _seed(conn) -> dict[str, int]:
@@ -126,6 +123,7 @@ def _seed(conn) -> dict[str, int]:
     entry("gone", ids["b_closed"], 3, "Me fui del club", "2026-03-20")
     entry("ana", ids["b_twice"], 9, None, "2026-02-15")  # first window of b_twice
     entry("beto", ids["b_twice"], 7, None, "2026-04-15")  # second window of b_twice
+    entry("admin", ids["b_twice"], 4, None, "2026-01-20")  # before any window: latest one
     entry("admin", ids["b_closed"], None, None, "2026-03-16")  # no rating nor text: skipped
     entry("ana", ids["b_open"], 6, "Personal", "2026-05-12", club=False)  # not for the club
     return ids
@@ -143,7 +141,7 @@ def _reviews(conn) -> dict[int, tuple]:
 
 def test_0008_moves_admins_and_club_reviews(scratch):
     cfg, engine = scratch
-    assert ScriptDirectory.from_config(cfg).get_heads() == ["0008"]
+    assert ScriptDirectory.from_config(cfg).get_revision("0008") is not None
     command.upgrade(cfg, "0007")
     with engine.begin() as conn:
         ids = _seed(conn)
@@ -165,6 +163,7 @@ def test_0008_moves_admins_and_club_reviews(scratch):
             (ids["gone"], ids["cb_closed"]),
             (ids["ana"], ids["cb_twice_old"]),
             (ids["beto"], ids["cb_twice_new"]),
+            (ids["admin"], ids["cb_twice_new"]),
         }
         mine = reviews[(ids["admin"], ids["cb_open"])]
         assert (mine.half_stars, mine.review, mine.favorite, mine.late) == (
@@ -190,7 +189,7 @@ def test_0008_moves_admins_and_club_reviews(scratch):
             conn.execute(
                 text("select count(*) from shelf_entries where club_id is not null")
             ).scalar_one()
-            == 7
+            == 8
         )
 
     command.downgrade(cfg, "0007")
@@ -207,7 +206,7 @@ def test_0008_moves_admins_and_club_reviews(scratch):
     # Upgrading again over the same data gives the same result.
     command.upgrade(cfg, "0008")
     with engine.connect() as conn:
-        assert len(_reviews(conn)) == 6
+        assert len(_reviews(conn)) == 7
 
 
 def test_migrations_match_the_models(scratch):
