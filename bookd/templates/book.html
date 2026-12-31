@@ -7,7 +7,7 @@
   {% if book.cover_url %}
   <img class="cover big" src="{{ book.cover_url }}" alt="Portada de {{ book.title }}">
   {% else %}
-  <div class="cover big placeholder">Sin portada</div>
+  <div class="cover big placeholder" style="--h:{{ book.title | cover_hue }}"><b>{{ book.title }}</b>{% if book.author %}<span>{{ book.author }}</span>{% endif %}</div>
   {% endif %}
   <h1>{{ book.title }}</h1>
   <p class="muted">{{ book.author or "Autor desconocido" }}{% if book.year %} · {{ book.year }}{% endif %}</p>

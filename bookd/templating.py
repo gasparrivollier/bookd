@@ -1,3 +1,4 @@
+import zlib
 from datetime import UTC, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
@@ -12,6 +13,11 @@ def stars(half_stars: int | None) -> str:
     if not half_stars:
         return ""
     return "★" * (half_stars // 2) + ("½" if half_stars % 2 else "")
+
+
+def cover_hue(title: str) -> int:
+    """A stable colour (0-359) for a book without a cover, from its title."""
+    return zlib.crc32((title or "").encode()) % 360
 
 
 def format_average(value: float | None) -> str:
@@ -49,6 +55,7 @@ def day(moment: datetime) -> str:
 
 templates = Jinja2Templates(directory=BASE_DIR / "templates")
 templates.env.filters["stars"] = stars
+templates.env.filters["cover_hue"] = cover_hue
 templates.env.filters["ago"] = ago
 templates.env.filters["avg_stars"] = avg_stars
 templates.env.filters["day"] = day

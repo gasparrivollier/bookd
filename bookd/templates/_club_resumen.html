@@ -8,7 +8,7 @@
 <h2>{{ title }}</h2>
 {% for s in items %}
 <div class="row">
-  {% if s.club_book.book.cover_url %}<img class="cover" src="{{ s.club_book.book.cover_url }}" alt="" loading="lazy">{% else %}<div class="cover placeholder">{{ s.club_book.book.title }}</div>{% endif %}
+  {% if s.club_book.book.cover_url %}<img class="cover" src="{{ s.club_book.book.cover_url }}" alt="" loading="lazy">{% else %}<div class="cover placeholder" style="--h:{{ s.club_book.book.title | cover_hue }}"><b>{{ s.club_book.book.title }}</b>{% if s.club_book.book.author %}<span>{{ s.club_book.book.author }}</span>{% endif %}</div>{% endif %}
   <div class="grow"><a class="title" href="/libro/{{ s.club_book.book.open_library_id }}">{{ s.club_book.book.title }}</a>
     <span class="avg">★ {{ s.average | avg_stars }}</span> <span class="muted">({{ s.raters }})</span>
     {% if s.club_book.proposed_by %}<span class="muted">Propuso {{ s.club_book.proposed_by.first_name }}</span>{% endif %}</div>

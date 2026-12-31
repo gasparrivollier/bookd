@@ -26,7 +26,7 @@
     {% for hit in hits %}
     <form class="row" method="post" action="/importar/pendientes/{{ e.id }}/vincular">
       {% if hit.cover_url %}<img class="cover" src="{{ hit.cover_url }}" alt="" loading="lazy">
-      {% else %}<div class="cover placeholder">{{ hit.title }}</div>{% endif %}
+      {% else %}<div class="cover placeholder" style="--h:{{ hit.title | cover_hue }}"><b>{{ hit.title }}</b>{% if hit.author %}<span>{{ hit.author }}</span>{% endif %}</div>{% endif %}
       <div class="grow"><span class="title">{{ hit.title }}</span><div class="muted">{{ hit.author or "Autor desconocido" }}{% if hit.year %} · {{ hit.year }}{% endif %}</div></div>
       <input type="hidden" name="ol_id" value="{{ hit.open_library_id }}">
       <button class="primary">Vincular</button>

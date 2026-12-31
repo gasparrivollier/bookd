@@ -3,7 +3,7 @@
   {% if book.cover_url %}
   <img class="cover" src="{{ book.cover_url }}" alt="" loading="lazy">
   {% else %}
-  <div class="cover placeholder">Sin portada</div>
+  <div class="cover placeholder" style="--h:{{ book.title | cover_hue }}"><b>{{ book.title }}</b>{% if book.author %}<span>{{ book.author }}</span>{% endif %}</div>
   {% endif %}
   <div class="grow">
     <a class="title" href="/libro/{{ book.open_library_id }}">{{ book.title }}</a>

@@ -8,7 +8,7 @@
 <div class="row feed-row">
   <a href="/libro/{{ item.book.open_library_id }}" tabindex="-1" aria-hidden="true" class="feed-cover">
     {% if item.book.cover_url %}<img class="cover" src="{{ item.book.cover_url }}" alt="" loading="lazy">
-    {% else %}<div class="cover placeholder">{{ item.book.title }}</div>{% endif %}
+    {% else %}<div class="cover placeholder" style="--h:{{ item.book.title | cover_hue }}"><b>{{ item.book.title }}</b>{% if item.book.author %}<span>{{ item.book.author }}</span>{% endif %}</div>{% endif %}
   </a>
   <div class="grow">
     <span>
