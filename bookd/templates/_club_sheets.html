@@ -30,7 +30,7 @@
     {{ found(chosen) }}
     {% if loaded_when %}<p class="notice">Ya está en el historial ({{ loaded_when | lower }}).</p>
     {% elif chosen_read %}<p class="notice">El club ya leyó este libro.</p>{% endif %}
-    <a class="muted" href="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-get="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-include="closest form" hx-push-url="false" hx-confirm="unset">Elegir otro libro</a>
+    <a class="muted" href="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-get="/club/{{ club.id }}?vista={{ view }}&hoja={{ sheet }}&q={{ q | urlencode }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-include="closest form" hx-push-url="false"{% if sheet == "designar" and current and not chosen_is_current %} hx-confirm="unset"{% endif %}>Elegir otro libro</a>
     <input type="hidden" name="ol_id" value="{{ chosen.open_library_id }}">
     <label>¿Quién lo propuso?
       <select name="propuesto_por"><option value="">Sin definir</option>
