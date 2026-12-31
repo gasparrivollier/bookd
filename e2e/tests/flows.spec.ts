@@ -479,6 +479,7 @@ test('back button is not trapped by the review sheet on the book page', async ({
   await ines.getByRole('link', { name: 'Editar reseña' }).click();
   await ines.getByRole('link', { name: 'Cerrar' }).click();
   await expect(ines.locator('.sheet')).toHaveCount(0);
+  await ready(ines);
   ines.once('dialog', (dialog) => dialog.accept());
   await ines.getByRole('button', { name: 'Quitar de mi estantería' }).click();
   await expect(ines.getByRole('button', { name: 'Quitar de mi estantería' })).toHaveCount(0);
@@ -536,22 +537,30 @@ test('search shows a spinner while the results are on their way', async ({ brows
   await expect(ines.locator('.search .spinner')).toBeHidden();
 });
 
+// htmx wires up what it swaps in a moment after showing it: acting before that reloads the page.
+async function ready(page: Page) {
+  await page.waitForFunction(() => !document.querySelector('.htmx-added, .htmx-settling, .htmx-request'));
+}
+
 async function clubPicker(page: Page) {
   await page.getByRole('link', { name: /Club/ }).click();
   await page.getByPlaceholder('Nombre del club').fill(`Picker ${run}`);
   await page.getByRole('button', { name: 'Crear un club' }).click();
   await page.getByRole('link', { name: 'Designar el siguiente libro' }).click();
   await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
-  // htmx wires up swapped-in forms a moment after showing them: typing before that reloads the page.
-  await page.waitForFunction(() => !document.querySelector('.htmx-added, .htmx-settling'));
+  await ready(page);
   return page.getByPlaceholder('Buscá el libro');
 }
 
 async function designate(page: Page, query: string, title: RegExp) {
   await page.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
+  await ready(page);
   await page.getByPlaceholder('Buscá el libro').fill(query);
   await page.keyboard.press('Enter');
   await page.getByRole('link', { name: title }).click();
+  await expect(page.getByRole('button', { name: 'Designar', exact: true })).toBeVisible();
+  await ready(page);
   await page.getByRole('button', { name: 'Designar', exact: true }).click();
 }
 
@@ -572,7 +581,7 @@ test('club picker: shows that it is searching, then saving, and says when offlin
   await expect(page.locator('.sheet')).toHaveCount(0);
   await page.getByRole('link', { name: 'Designar el siguiente libro' }).click();
   await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
-  await page.waitForLoadState('load');
+  await ready(page);
   await page.context().setOffline(true);
   await page.getByPlaceholder('Buscá el libro').fill('cien');
   await page.keyboard.press('Enter');
@@ -588,6 +597,8 @@ test('club: a wrong book can be undone, and the change asks first', async ({ bro
   const questions: string[] = [];
   page.on('dialog', (dialog) => { questions.push(dialog.message()); dialog.accept(); });
   await designate(page, 'pedro', /Pedro Páramo/);
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await ready(page);
   await page.getByRole('button', { name: 'Deshacer: volver a “Rayuela”' }).click();
   await expect(page.getByRole('button', { name: /Deshacer/ })).toHaveCount(0);
   await expect(page.getByText('Rayuela').first()).toBeVisible();
@@ -602,6 +613,8 @@ test('removing a book from the shelf asks first', async ({ browser }) => {
   await openBook(page, 'rayuela', 'Rayuela');
   await page.getByRole('button', { name: 'Quiero leer' }).click();
   const remove = page.getByRole('button', { name: 'Quitar de mi estantería' });
+  await expect(remove).toBeVisible();
+  await ready(page);
   page.once('dialog', (dialog) => dialog.dismiss());
   await remove.click();
   await expect(page.getByRole('button', { name: 'Quiero leer' })).toHaveAttribute('aria-pressed', 'true');
@@ -616,9 +629,13 @@ test('a sheet error keeps what was typed, and a shelf error stays in its place',
   await page.getByRole('link', { name: 'Cerrar' }).click();
   await page.getByRole('link', { name: 'Historial' }).click();
   await page.getByRole('link', { name: '+ Agregar un libro ya leído' }).click();
+  await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
+  await ready(page);
   await page.getByPlaceholder('Buscá el libro').fill('rayuela');
   await page.keyboard.press('Enter');
   await page.getByRole('link', { name: /Rayuela/ }).click();
+  await expect(page.getByRole('button', { name: 'Agregar al historial' })).toBeVisible();
+  await ready(page);
   await page.getByLabel(/Puntaje de/).selectOption('7');
   await page.route('**/historial', async (route) => {
     const headers = { ...route.request().headers() };
