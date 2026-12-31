@@ -1,3 +1,4 @@
+from authlib.integrations.starlette_client import OAuthError
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
 from sqlalchemy.orm import Session
@@ -27,8 +28,8 @@ def finish_login(request: Request, db: Session, user: User) -> RedirectResponse:
 
 
 @router.get("/ingresar")
-def login_page(request: Request):
-    return templates.TemplateResponse(request, "login.html", {})
+def login_page(request: Request, error: str = ""):
+    return templates.TemplateResponse(request, "login.html", {"failed": bool(error)})
 
 
 @router.get("/auth/google")
@@ -42,7 +43,10 @@ async def google_start(request: Request):
 
 @router.get("/auth/callback")
 async def google_callback(request: Request, db: Session = Depends(get_db)):
-    token = await get_oauth().google.authorize_access_token(request)
+    try:
+        token = await get_oauth().google.authorize_access_token(request)
+    except OAuthError:  # cancelled, expired or replayed sign-in
+        return RedirectResponse("/ingresar?error=1", status_code=303)
     info = token.get("userinfo") or {}
     user = upsert_google_user(db, info["sub"], info["email"], info.get("name", ""))
     db.commit()
