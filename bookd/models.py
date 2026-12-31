@@ -61,6 +61,9 @@ class Book(Base):
     author: Mapped[str | None] = mapped_column(String(500))
     cover_url: Mapped[str | None] = mapped_column(String(500))
     year: Mapped[int | None] = mapped_column(Integer)
+    # 'google' or 'openlibrary'; Open Library covers are checked by hand (bookd/cover_review.py).
+    cover_source: Mapped[str | None] = mapped_column(String(12))
+    cover_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ShelfEntry(Base):
