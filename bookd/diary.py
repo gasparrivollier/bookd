@@ -7,6 +7,7 @@ from itertools import groupby
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from bookd import clock
 from bookd.models import Book, ShelfEntry, User
 
 MONTHS = (
@@ -45,7 +46,7 @@ def diary(db: Session, owner: User, limit: int = 1000) -> list[DiaryRow]:
     for entry in entries:
         rows.append(
             DiaryRow(
-                read_at=entry.read_at or entry.updated_at,
+                read_at=(entry.read_at or entry.updated_at).astimezone(clock.LOCAL),
                 book=entry.book,
                 half_stars=entry.half_stars,
                 favorite=entry.favorite,
@@ -53,7 +54,7 @@ def diary(db: Session, owner: User, limit: int = 1000) -> list[DiaryRow]:
             )
         )
         rows.extend(
-            DiaryRow(past.read_at, entry.book, past.half_stars, False, True)
+            DiaryRow(past.read_at.astimezone(clock.LOCAL), entry.book, past.half_stars, False, True)
             for past in entry.past_reads
         )
     rows.sort(key=lambda row: row.read_at, reverse=True)

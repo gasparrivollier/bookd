@@ -97,3 +97,9 @@ def test_a_sheet_form_error_stays_inside_the_sheet(client, db):
     assert "Poné un puntaje o escribí algo." in response.text and "<main" not in response.text
     assert response.headers["HX-Retarget"] == "#sheet-form"
     assert response.headers["HX-Reselect"] == ".inline-error"
+
+
+def test_an_error_under_a_filtered_target_is_not_filtered_out(client):
+    sign_in(client)
+    response = client.get("/u/nadie", headers={"HX-Request": "true", "HX-Target": "shelf-results"})
+    assert response.headers["HX-Reselect"] == ".inline-error"

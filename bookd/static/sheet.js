@@ -26,9 +26,11 @@
       s.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea"),
       function (el) { return !el.disabled && el.getClientRects().length; });
     if (!items.length) return;
-    var i = items.indexOf(document.activeElement);
-    var next = e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : (i + 1) % items.length;
+    // Only step in at the edges: in between, the browser knows best (a radio group is one stop).
+    var from = document.activeElement, first = items[0], last = items[items.length - 1];
+    var edge = e.shiftKey ? from === first : from === last;
+    if (!edge && from !== s && s.contains(from)) return;
     e.preventDefault();
-    items[next].focus();
+    (e.shiftKey ? last : first).focus();
   });
 })();

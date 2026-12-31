@@ -698,3 +698,42 @@ test('at 320px every profile tab fits and long titles do not widen the page', as
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+test('club: going back to choose another book asks nothing', async ({ browser }) => {
+  const page = await signIn(browser, 'Otra');
+  await clubPicker(page);
+  await page.getByRole('link', { name: 'Cerrar' }).click();
+  page.once('dialog', (dialog) => dialog.accept());
+  await designate(page, 'rayuela', /Rayuela/);
+  await expect(page.locator('.sheet')).toHaveCount(0);
+  await ready(page);
+  await page.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
+  await ready(page);
+  await page.getByPlaceholder('Buscá el libro').fill('pedro');
+  await page.keyboard.press('Enter');
+  await page.getByRole('link', { name: /Pedro Páramo/ }).click();
+  await expect(page.getByRole('button', { name: 'Designar', exact: true })).toBeVisible();
+  await ready(page);
+  const questions: string[] = [];
+  page.on('dialog', (dialog) => { questions.push(dialog.message()); dialog.dismiss(); });
+  await page.getByRole('link', { name: 'Elegir otro libro' }).click();
+  await expect(page.getByRole('link', { name: /Pedro Páramo/ })).toBeVisible();
+  expect(questions).toEqual([]);
+});
+
+test('in a sheet Tab moves as usual through the rating stars', async ({ browser }) => {
+  const page = await signIn(browser, 'Teclas');
+  await openBook(page, 'rayuela', 'Rayuela');
+  await ready(page);
+  await page.getByRole('button', { name: 'Leído' }).click();
+  await expect(page.locator('.sheet')).toBeVisible();
+  await ready(page);
+  const name = () => page.evaluate(() => (document.activeElement as HTMLInputElement).name);
+  await page.locator('.sheet .close').focus();
+  await page.keyboard.press('Tab');
+  expect(await name()).toBe('half_stars');
+  await page.keyboard.press('Tab');
+  // A radio group is one Tab stop: the next one is outside the stars.
+  expect(await name()).not.toBe('half_stars');
+});
