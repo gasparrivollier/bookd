@@ -69,12 +69,14 @@ test('club: admin creates, member joins by link, both review, progress shows 2 d
   const member = await signIn(browser, 'Eli');
   await admin.getByRole('link', { name: /Club/ }).click();
   await admin.getByPlaceholder('Nombre del club').fill(`Jueves ${run}`);
-  await admin.getByRole('button', { name: 'Crear club' }).click();
-  await admin.getByPlaceholder('Buscá el próximo libro').fill('cien');
+  await admin.getByRole('button', { name: 'Crear un club' }).click();
+  await admin.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await admin.getByPlaceholder('Buscá el libro').fill('cien');
   await admin.keyboard.press('Enter');
-  await admin.getByRole('button', { name: 'Elegir' }).click();
+  await admin.getByRole('button', { name: 'Designar', exact: true }).click();
   await expect(admin.getByText('0 de 1 reseñas')).toBeVisible();
-  const link = await admin.getByRole('textbox', { name: '' }).last().inputValue();
+  await admin.getByRole('link', { name: 'Miembros' }).click();
+  const link = await admin.getByRole('textbox', { name: 'Link de invitación' }).inputValue();
   await member.goto(link);
   await expect(member.getByRole('heading', { name: `Jueves ${run}` })).toBeVisible();
   await expect(member.getByText('0 de 2 reseñas')).toBeVisible();
@@ -83,24 +85,25 @@ test('club: admin creates, member joins by link, both review, progress shows 2 d
   await member.getByLabel('Reseña (opcional)').fill('Muy bueno');
   await member.getByRole('button', { name: 'Guardar' }).click();
   await expect(member.getByText('Muy bueno').first()).toBeVisible();
-  await admin.reload();
+  await admin.getByRole('link', { name: 'Leyendo' }).click();
   await admin.getByRole('link', { name: 'Escribir mi reseña' }).click();
   await admin.locator('label[for="hs10"]').click();
   await admin.getByRole('button', { name: 'Guardar' }).click();
   await expect(admin.getByText('2 de 2 reseñas')).toBeVisible();
 });
 
-test('a club member who is not the admin does not see "Cambiar libro"', async ({ browser }) => {
+test('a club member who is not the admin does not see "Designar el siguiente libro"', async ({ browser }) => {
   const admin = await signIn(browser, 'Fede');
   const member = await signIn(browser, 'Gabi');
   await admin.getByRole('link', { name: /Club/ }).click();
   await admin.getByPlaceholder('Nombre del club').fill(`Viernes ${run}`);
-  await admin.getByRole('button', { name: 'Crear club' }).click();
-  await expect(admin.getByRole('heading', { name: 'Cambiar libro' })).toBeVisible();
-  const link = await admin.getByRole('textbox').last().inputValue();
+  await admin.getByRole('button', { name: 'Crear un club' }).click();
+  await expect(admin.getByRole('link', { name: 'Designar el siguiente libro' })).toBeVisible();
+  await admin.getByRole('link', { name: 'Miembros' }).click();
+  const link = await admin.getByRole('textbox', { name: 'Link de invitación' }).inputValue();
   await member.goto(link);
   await expect(member.getByRole('heading', { name: `Viernes ${run}` })).toBeVisible();
-  await expect(member.getByRole('heading', { name: 'Cambiar libro' })).toHaveCount(0);
+  await expect(member.getByRole('link', { name: 'Designar el siguiente libro' })).toHaveCount(0);
 });
 
 test('theme switch persists across reloads and auto clears it', async ({ browser }) => {
@@ -365,10 +368,11 @@ test('club review uses the same sheet: finish date in Spanish order, heart, and 
   const admin = await signIn(browser, 'Gala');
   await admin.getByRole('link', { name: /Club/ }).click();
   await admin.getByPlaceholder('Nombre del club').fill(`Viernes ${run}`);
-  await admin.getByRole('button', { name: 'Crear club' }).click();
-  await admin.getByPlaceholder('Buscá el próximo libro').fill('cien');
+  await admin.getByRole('button', { name: 'Crear un club' }).click();
+  await admin.getByRole('link', { name: 'Designar el siguiente libro' }).click();
+  await admin.getByPlaceholder('Buscá el libro').fill('cien');
   await admin.keyboard.press('Enter');
-  await admin.getByRole('button', { name: 'Elegir' }).click();
+  await admin.getByRole('button', { name: 'Designar', exact: true }).click();
   const clubUrl = admin.url();
   await admin.getByRole('link', { name: 'Escribir mi reseña' }).click();
   await expect(admin.locator('input[type=date]')).toHaveCount(0);
@@ -387,7 +391,57 @@ test('club review uses the same sheet: finish date in Spanish order, heart, and 
   await admin.goBack(); // lands on the previous page, not on the sheet
   await expect(admin.getByRole('heading', { name: 'Reseña de' })).toHaveCount(0);
   await expect(admin.locator('.sheet')).toHaveCount(0);
-  expect(admin.url()).not.toContain('resenar');
+  expect(admin.url()).not.toContain('hoja=');
+});
+
+test('club: a second admin, history with scores, a late review and leaving', async ({ browser }) => {
+  const boss = await signIn(browser, 'Hugo');
+  const friend = await signIn(browser, 'Iris');
+  await boss.getByRole('link', { name: /Club/ }).click();
+  await boss.getByPlaceholder('Nombre del club').fill(`Sábados ${run}`);
+  await boss.getByRole('button', { name: 'Crear un club' }).click();
+  await boss.getByRole('link', { name: 'Miembros' }).click();
+  await friend.goto(await boss.getByRole('textbox', { name: 'Link de invitación' }).inputValue());
+  await expect(friend.getByRole('link', { name: 'Designar el siguiente libro' })).toHaveCount(0);
+
+  // The boss makes the friend an admin from the members tab.
+  await boss.reload();
+  await boss.getByRole('button', { name: /Administrar a Iris/ }).or(boss.getByRole('link', { name: /Administrar a Iris/ })).click();
+  await boss.getByRole('button', { name: 'Hacer admin' }).click();
+  await expect(boss.locator('.tag', { hasText: /^Admin$/ })).toHaveCount(2);
+  await friend.reload();
+  await expect(friend.getByRole('link', { name: 'Designar el siguiente libro' })).toBeVisible();
+
+  // The friend loads a book the club already read, scoring the boss on their behalf.
+  await friend.getByRole('link', { name: 'Historial' }).click();
+  await friend.getByRole('link', { name: '+ Agregar un libro ya leído' }).click();
+  await friend.getByPlaceholder('Buscá el libro').fill('rayuela');
+  await friend.keyboard.press('Enter');
+  await friend.getByLabel(/Puntaje de Hugo/).selectOption('9');
+  await friend.getByLabel(/Puntaje de Iris/).selectOption('8');
+  await friend.getByRole('button', { name: 'Agregar al historial' }).click();
+  await expect(friend.getByText('★ 4.25')).toBeVisible();
+  await expect(friend.getByText('cargado a mano')).toBeVisible();
+  await friend.getByRole('link', { name: 'Resumen' }).click();
+  await expect(friend.getByText('4.25').first()).toBeVisible();
+
+  // A member who was left without a score adds a late review: it stays out of the shelf.
+  const late = await signIn(browser, 'Jana');
+  await boss.getByRole('link', { name: 'Miembros' }).click();
+  await late.goto(await boss.getByRole('textbox', { name: 'Link de invitación' }).inputValue());
+  await late.getByRole('link', { name: 'Historial' }).click();
+  await late.getByRole('link', { name: 'Falta tu reseña' }).click();
+  await expect(late.getByText('no cambia tu reseña personal')).toBeVisible();
+  await late.locator('label[for="hs7"]').click();
+  await late.getByRole('button', { name: 'Guardar' }).click();
+  await expect(late.getByText('Ya reseñaste')).toBeVisible();
+  await expect(late.getByText('Falta tu reseña')).toHaveCount(0);
+
+  // Leaving from the three-dot menu returns to the list of clubs.
+  await late.getByRole('button', { name: 'Más opciones del club' }).click();
+  await late.getByRole('menuitem', { name: 'Salir del club' }).click();
+  await expect(late.getByRole('heading', { name: 'Mis clubes' })).toBeVisible();
+  await expect(late.getByText(`Sábados ${run}`)).toHaveCount(0);
 });
 
 test('back button is not trapped by the review sheet on the book page', async ({ browser }) => {

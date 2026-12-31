@@ -29,5 +29,5 @@
 <div class="empty">{{ icon("book-open") }}<p>Todavía no hay libro elegido.</p></div>
 {% endif %}
 {% if is_admin %}
-<p><a class="button" href="/club/{{ club.id }}?vista=leyendo&hoja=designar">Designar el siguiente libro</a></p>
+<p><a class="button" href="/club/{{ club.id }}?vista=leyendo&hoja=designar" hx-get="/club/{{ club.id }}?vista=leyendo&hoja=designar" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Designar el siguiente libro</a></p>
 {% endif %}
