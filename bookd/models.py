@@ -133,11 +133,8 @@ class Club(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
-    admin_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
     invite_token: Mapped[str] = mapped_column(String(64), unique=True)
     created_at: Mapped[datetime] = _now()
-
-    admin: Mapped[User] = relationship()
 
 
 class ClubMember(Base):
@@ -147,23 +144,61 @@ class ClubMember(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     club_id: Mapped[int] = mapped_column(ForeignKey("clubs.id", ondelete="CASCADE"))
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     joined_at: Mapped[datetime] = _now()
 
     user: Mapped[User] = relationship()
 
 
 class ClubBook(Base):
+    """A book the club read. Its reading window is open while finished_at is null and it
+    is not history (a book loaded by hand after the fact)."""
+
     __tablename__ = "club_books"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     club_id: Mapped[int] = mapped_column(ForeignKey("clubs.id", ondelete="CASCADE"))
     book_id: Mapped[int] = mapped_column(ForeignKey("books.id"))
-    chosen_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    # The admin who designated it; unknown for history books.
+    chosen_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+    proposed_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    is_history: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
     started_at: Mapped[datetime] = _now()
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
     book: Mapped[Book] = relationship()
-    chosen_by: Mapped[User] = relationship()
+    chosen_by: Mapped[User | None] = relationship(foreign_keys=[chosen_by_id])
+    proposed_by: Mapped[User | None] = relationship(foreign_keys=[proposed_by_id])
+
+
+class ClubReview(Base):
+    """A member's review of one club book: the club's own copy, apart from the shelf."""
+
+    __tablename__ = "club_reviews"
+    __table_args__ = (
+        UniqueConstraint("club_book_id", "user_id"),
+        CheckConstraint("half_stars between 1 and 10", name="club_half_stars_range"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    club_book_id: Mapped[int] = mapped_column(ForeignKey("club_books.id", ondelete="CASCADE"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    half_stars: Mapped[int | None] = mapped_column(Integer)
+    review: Mapped[str | None] = mapped_column(Text)
+    favorite: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Written after the book's window closed (or for a history book).
+    late: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    # Who saved it; someone other than user_id means an admin entered it for them.
+    entered_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    created_at: Mapped[datetime] = _now()
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
+    )
+
+    club_book: Mapped[ClubBook] = relationship()
+    user: Mapped[User] = relationship(foreign_keys=[user_id])
+    entered_by: Mapped[User | None] = relationship(foreign_keys=[entered_by_id])
 
 
 class ImportJob(Base):

@@ -1,0 +1,29 @@
+<div class="stat-grid">
+  <div class="card"><b>{{ summary.books }}</b><span class="muted">libros</span></div>
+  <div class="card"><b>{{ summary.reviews }}</b><span class="muted">reseñas</span></div>
+  <div class="card"><b>{{ summary.average | avg_stars }}</b><span class="muted">promedio del club</span></div>
+  <div class="card"><b>{{ summary.months }}</b><span class="muted">mes{{ "" if summary.months == 1 else "es" }} leyendo</span></div>
+</div>
+{% macro ranking(title, items) %}
+<h2>{{ title }}</h2>
+{% for s in items %}
+<div class="row">
+  {% if s.club_book.book.cover_url %}<img class="cover" src="{{ s.club_book.book.cover_url }}" alt="" loading="lazy">{% else %}<div class="cover placeholder">{{ s.club_book.book.title }}</div>{% endif %}
+  <div class="grow"><a class="title" href="/libro/{{ s.club_book.book.open_library_id }}">{{ s.club_book.book.title }}</a>
+    <span class="avg">★ {{ s.average | avg_stars }}</span> <span class="muted">({{ s.raters }})</span>
+    {% if s.club_book.proposed_by %}<span class="muted">Propuso {{ s.club_book.proposed_by.first_name }}</span>{% endif %}</div>
+</div>
+{% else %}
+<p class="muted">Todavía no hay libros con al menos dos puntajes.</p>
+{% endfor %}
+{% endmacro %}
+{{ ranking("Los más gustados", best) }}
+{{ ranking("Los menos gustados", worst) }}
+{% if top.highest %}
+<h2>Entre ustedes</h2>
+<div class="card">
+  <p>Quien puntúa más alto: <strong>{{ top.highest.user.first_name }}</strong> (★ {{ top.highest.average | avg_stars }})</p>
+  <p>Quien puntúa más bajo: <strong>{{ top.toughest.user.first_name }}</strong> (★ {{ top.toughest.average | avg_stars }})</p>
+  {% if top.best_book_proposer %}<p>Sus propuestas fueron las mejor puntuadas: <strong>{{ top.best_book_proposer.first_name }}</strong></p>{% endif %}
+</div>
+{% endif %}

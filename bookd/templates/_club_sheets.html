@@ -1,0 +1,55 @@
+{% if sheet == "resena" %}
+{% include "_review_sheet.html" %}
+{% elif sheet in ("designar", "agregar") %}
+<div class="dim"></div>
+<div class="sheet" role="dialog" aria-label="{{ 'Designar el siguiente libro' if sheet == 'designar' else 'Agregar un libro ya leído' }}">
+  <div class="grab"></div>
+  <a class="close" href="{{ close_url }}" aria-label="Cerrar" hx-get="{{ close_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Cerrar</a>
+  <span class="title">{{ "Designar el siguiente libro" if sheet == "designar" else "Agregar un libro ya leído" }}</span>
+  {% if sheet == "designar" %}<p class="muted">Se cierra la lectura actual y se abre la de este libro.</p>{% endif %}
+  <form class="search" method="get" action="/club/{{ club.id }}" role="search" hx-get="/club/{{ club.id }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">
+    <input type="hidden" name="vista" value="{{ view }}"><input type="hidden" name="hoja" value="{{ sheet }}">
+    {{ icon("magnifying-glass") }}
+    <input type="search" name="q" value="{{ q }}" placeholder="Buscá el libro">
+  </form>
+  {% if catalog_down %}<p class="notice">No pudimos buscar libros ahora. Probá de nuevo en un rato.</p>{% endif %}
+  {% for book in results %}
+  <form class="card" method="post" action="/club/{{ club.id }}/{{ 'designar' if sheet == 'designar' else 'historial' }}" hx-post="/club/{{ club.id }}/{{ 'designar' if sheet == 'designar' else 'historial' }}" hx-target="main" hx-select="main" hx-swap="outerHTML">
+    <strong>{{ book.title }}</strong><div class="muted">{{ book.author or "Autor desconocido" }}</div>
+    <input type="hidden" name="ol_id" value="{{ book.open_library_id }}">
+    <label>¿Quién lo propuso?
+      <select name="propuesto_por"><option value="">Sin definir</option>
+        {% for m in members %}<option value="{{ m.user_id }}">{{ m.user.first_name }}</option>{% endfor %}</select></label>
+    {% if sheet == "agregar" %}
+    <label>Mes y año de lectura (aproximado)</label>
+    <div class="date-select two">
+      <select name="mes" aria-label="Mes">{% for name in months %}<option value="{{ loop.index }}"{% if loop.index == today.month %} selected{% endif %}>{{ name }}</option>{% endfor %}</select>
+      <select name="anio" aria-label="Año">{% for y in range(this_year, this_year - 40, -1) %}<option value="{{ y }}">{{ y }}</option>{% endfor %}</select>
+    </div>
+    <label>Puntajes (opcional)</label>
+    {% for m in members %}
+    <div class="score-row"><span>{{ m.user.first_name }}</span>
+      <select name="puntaje_{{ m.user_id }}" aria-label="Puntaje de {{ m.user.first_name }}"><option value="">Sin puntaje</option>
+        {% for n in range(1, 11) %}<option value="{{ n }}">{{ n | stars }}</option>{% endfor %}</select></div>
+    {% endfor %}
+    {% endif %}
+    <button class="primary full">{{ "Designar" if sheet == "designar" else "Agregar al historial" }}</button>
+  </form>
+  {% endfor %}
+</div>
+{% elif sheet == "miembro" %}
+<div class="dim"></div>
+<div class="sheet" role="dialog" aria-label="Administrar a {{ target.first_name }}">
+  <div class="grab"></div>
+  <a class="close" href="{{ close_url }}" aria-label="Cerrar" hx-get="{{ close_url }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Cerrar</a>
+  <span class="title">{{ target.first_name }}</span>
+  <div class="muted">@{{ target.handle }}</div>
+  <form method="post" action="/club/{{ club.id }}/miembros/{{ target.id }}/admin" hx-post="/club/{{ club.id }}/miembros/{{ target.id }}/admin" hx-target="main" hx-select="main" hx-swap="outerHTML">
+    <input type="hidden" name="valor" value="{{ '0' if target_is_admin else '1' }}">
+    <button class="full">{{ "Quitar admin" if target_is_admin else "Hacer admin" }}</button>
+  </form>
+  <form method="post" action="/club/{{ club.id }}/miembros/{{ target.id }}/sacar" hx-post="/club/{{ club.id }}/miembros/{{ target.id }}/sacar" hx-target="main" hx-select="main" hx-swap="outerHTML">
+    <button class="full danger">Sacar del club</button>
+  </form>
+</div>
+{% endif %}

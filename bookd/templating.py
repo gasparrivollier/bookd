@@ -1,4 +1,5 @@
 from datetime import UTC, datetime
+from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 from fastapi.templating import Jinja2Templates
@@ -13,11 +14,15 @@ def stars(half_stars: int | None) -> str:
     return "★" * (half_stars // 2) + ("½" if half_stars % 2 else "")
 
 
-def avg_stars(value: float | None) -> str:
-    """4.25 -> '4.3' (half up, one decimal)."""
+def format_average(value: float | None) -> str:
+    """An average as a number, never rounded to half a star: 1-2 decimals (4.0, 4.25, 4.33)."""
     if value is None:
-        return ""
-    return f"{int(value * 10 + 0.5) / 10:.1f}"
+        return "—"
+    shown = f"{Decimal(str(value)).quantize(Decimal('0.01'), ROUND_HALF_UP):.2f}"
+    return shown[:-1] if shown.endswith("0") else shown
+
+
+avg_stars = format_average  # filter name used by the templates
 
 
 def ago(moment: datetime) -> str:

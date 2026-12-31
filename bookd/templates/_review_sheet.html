@@ -8,7 +8,7 @@
   <a class="close" href="{{ sheet_close }}" aria-label="Cerrar"
      hx-get="{{ sheet_close }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Cerrar</a>
   <span class="title">{{ book.title }}</span>
-  <div class="muted">Marcado como leído</div>
+  {% if sheet_note %}<div class="notice">{{ sheet_note }}</div>{% else %}<div class="muted">Marcado como leído</div>{% endif %}
   <div class="sec">Tu puntuación</div>
   {% with entry=(None if reread_mode else entry) %}{% include "_rating.html" %}{% endwith %}
   <label class="heart-toggle"><input type="checkbox" name="favorito" value="1"{% if entry and entry.favorite %} checked{% endif %}>

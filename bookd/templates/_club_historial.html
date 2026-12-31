@@ -1,0 +1,26 @@
+{% for row in rows %}
+<div class="row">
+  <a href="/libro/{{ row.cb.book.open_library_id }}">
+    {% if row.cb.book.cover_url %}<img class="cover" src="{{ row.cb.book.cover_url }}" alt="" loading="lazy">
+    {% else %}<div class="cover placeholder">{{ row.cb.book.title }}</div>{% endif %}
+  </a>
+  <div class="grow">
+    <a class="title" href="/libro/{{ row.cb.book.open_library_id }}">{{ row.cb.book.title }}</a>
+    <div class="muted">{{ row.cb.book.author or "Autor desconocido" }}</div>
+    <div class="muted">{% if row.cb.proposed_by %}Propuso {{ row.cb.proposed_by.first_name }}{% endif %}{% if row.cb.proposed_by and row.cb.chosen_by %} · {% endif %}{% if row.cb.chosen_by %}Designó {{ row.cb.chosen_by.first_name }}{% endif %}{% if row.cb.proposed_by or row.cb.chosen_by %} · {% endif %}{{ row.when }}</div>
+    <div>{% if row.average is not none %}<span class="avg">★ {{ row.average | avg_stars }}</span> <span class="muted">({{ row.raters }})</span>{% else %}<span class="muted">Sin puntajes</span>{% endif %}</div>
+    <div class="tags">
+      {% if row.open %}<span class="tag">Leyendo</span>{% endif %}
+      {% if row.cb.is_history %}<span class="tag">cargado a mano</span>{% endif %}
+      {% if row.mine and (row.mine.half_stars or row.mine.review) and row.mine.entered_by_id is not none and row.mine.entered_by_id == me.id %}<span class="tag ok">Ya reseñaste</span>
+      {% elif row.mine and (row.mine.half_stars or row.mine.review) %}<a class="tag warn" href="/club/{{ club.id }}?vista=historial&hoja=resena&libro={{ row.cb.id }}" hx-get="/club/{{ club.id }}?vista=historial&hoja=resena&libro={{ row.cb.id }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Cargada por otra persona · cambiar</a>
+      {% elif not row.open %}<a class="tag warn" href="/club/{{ club.id }}?vista=historial&hoja=resena&libro={{ row.cb.id }}" hx-get="/club/{{ club.id }}?vista=historial&hoja=resena&libro={{ row.cb.id }}" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Falta tu reseña</a>{% endif %}
+    </div>
+  </div>
+</div>
+{% else %}
+<div class="empty">{{ icon("book-open") }}<p>Todavía no hay libros en el historial.</p></div>
+{% endfor %}
+{% if is_admin %}
+<p><a class="button" href="/club/{{ club.id }}?vista=historial&hoja=agregar" hx-get="/club/{{ club.id }}?vista=historial&hoja=agregar" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">+ Agregar un libro ya leído</a></p>
+{% endif %}

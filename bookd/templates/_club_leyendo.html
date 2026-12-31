@@ -1,0 +1,33 @@
+{% if current %}
+<div class="club-book">
+  {% if current.book.cover_url %}<img class="cover" src="{{ current.book.cover_url }}" alt="" loading="lazy">
+  {% else %}<div class="cover placeholder">{{ current.book.title }}</div>{% endif %}
+  <div>
+    <a class="title" href="/libro/{{ current.book.open_library_id }}">{{ current.book.title }}</a>
+    <div class="muted">{{ current.book.author or "Autor desconocido" }}</div>
+    <div class="muted">{% if current.proposed_by %}Propuesto por {{ current.proposed_by.first_name }}{% endif %}{% if current.proposed_by and current.chosen_by %} · {% endif %}{% if current.chosen_by %}Designado por {{ current.chosen_by.first_name }}{% endif %}</div>
+    <p><strong>{{ reviewed }} de {{ total }} reseñas</strong></p>
+  </div>
+</div>
+<div class="card">
+  {% if my_review %}
+  <h2>Tu reseña</h2>
+  {% if my_review.read_at %}<div class="muted">Terminado el {{ my_review.read_at | day }}</div>{% endif %}
+  {% if my_review.half_stars or my_review.favorite %}<div class="stars">{{ my_review.half_stars | stars }}{% if my_review.favorite %} <span class="fav-mark" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}</div>{% endif %}
+  {% if my_review.review %}<p class="rev">{{ my_review.review }}</p>{% endif %}
+  {% endif %}
+  <p><a class="button primary" href="/club/{{ club.id }}?vista=leyendo&hoja=resena" hx-get="/club/{{ club.id }}?vista=leyendo&hoja=resena" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">{{ "Editar mi reseña" if my_review else "Escribir mi reseña" }}</a></p>
+</div>
+{% for r in others %}
+<div class="card">
+  <a href="/u/{{ r.user.handle }}"><strong>{{ r.user.first_name }}</strong></a>
+  {% if r.half_stars %}<span class="stars">{{ r.half_stars | stars }}</span>{% endif %}{% if r.favorite %}<span class="fav-inline" title="Favorito">{{ icon("heart", fill=True) }}</span>{% endif %}
+  {% if r.review %}<p class="rev">{{ r.review }}</p>{% endif %}
+</div>
+{% endfor %}
+{% else %}
+<div class="empty">{{ icon("book-open") }}<p>Todavía no hay libro elegido.</p></div>
+{% endif %}
+{% if is_admin %}
+<p><a class="button" href="/club/{{ club.id }}?vista=leyendo&hoja=designar" hx-get="/club/{{ club.id }}?vista=leyendo&hoja=designar" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="false">Designar el siguiente libro</a></p>
+{% endif %}

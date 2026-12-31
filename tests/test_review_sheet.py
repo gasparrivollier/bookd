@@ -4,8 +4,8 @@ import pytest
 from sqlalchemy import select
 
 from bookd.catalog import BookHit, save_book
-from bookd.clubs import create_club, set_current_book
-from bookd.models import Book, ShelfEntry, User
+from bookd.clubs import create_club, current_book, designate_book
+from bookd.models import Book, ClubReview, ShelfEntry, User
 from bookd.shelf import set_review, set_state
 
 HIT = BookHit("OL1W", "Rayuela", "Julio Cortázar", None, 1963)
@@ -20,7 +20,7 @@ def ana(client, db):
 @pytest.fixture
 def club(db, ana):
     club = create_club(db, ana, "Jueves")
-    set_current_book(db, ana, club, save_book(db, HIT))
+    designate_book(db, ana, club, save_book(db, HIT))
     db.commit()
     return club
 
@@ -100,19 +100,22 @@ def test_sheet_links_and_form_swap_in_place_without_pushing_history(client, cata
 def test_club_page_has_a_button_not_an_inline_form(client, club):
     html = client.get(f"/club/{club.id}").text
     assert 'name="half_stars"' not in html
-    assert f'hx-get="/club/{club.id}?resenar=1"' in html and "Escribir mi reseña" in html
+    assert (
+        f'hx-get="/club/{club.id}?vista=leyendo&hoja=resena"' in html
+        and "Escribir mi reseña" in html
+    )
 
 
-def test_club_sheet_has_rating_heart_date_and_posts_to_the_club(client, club):
-    html = client.get(f"/club/{club.id}?resenar=1").text
-    assert f'hx-post="/club/{club.id}/resena"' in html
+def test_club_sheet_has_rating_heart_date_and_posts_to_the_club(client, db, club):
+    html = client.get(f"/club/{club.id}?hoja=resena").text
+    assert f'hx-post="/club/{club.id}/libro/{current_book(db, club).id}/resena"' in html
     for needle in ('name="half_stars"', 'name="favorito"', '<select name="dia"', 'name="texto"'):
         assert needle in html
 
 
 def test_club_review_with_date_and_heart_marks_it_read_for_the_club(client, db, ana, club):
     response = client.post(
-        f"/club/{club.id}/resena",
+        f"/club/{club.id}/libro/{current_book(db, club).id}/resena",
         data={
             "half_stars": "9",
             "texto": "Genial",
@@ -123,18 +126,27 @@ def test_club_review_with_date_and_heart_marks_it_read_for_the_club(client, db, 
         },
         follow_redirects=False,
     )
-    assert response.status_code == 303 and response.headers["location"] == f"/club/{club.id}"
+    assert (
+        response.status_code == 303
+        and response.headers["location"] == f"/club/{club.id}?vista=leyendo"
+    )
     entry = entry_of(db, ana)
-    assert entry.state == "read" and entry.club_id == club.id and entry.favorite
+    assert entry.state == "read" and entry.favorite
     assert entry.half_stars == 9 and entry.read_at.date() == date(2025, 1, 5)
+    copy = db.scalar(select(ClubReview).where(ClubReview.user_id == ana.id))
+    assert copy.club_book.club_id == club.id and copy.favorite and copy.half_stars == 9
+    assert copy.read_at == entry.read_at
 
 
 def test_opening_the_club_sheet_does_not_mark_the_book_read(client, db, ana, club):
-    client.get(f"/club/{club.id}?resenar=1")
+    client.get(f"/club/{club.id}?hoja=resena")
     assert entry_of(db, ana) is None
 
 
 def test_club_review_without_date_keeps_working(client, db, ana, club):
-    client.post(f"/club/{club.id}/resena", data={"half_stars": "6", "texto": "ok"})
+    client.post(
+        f"/club/{club.id}/libro/{current_book(db, club).id}/resena",
+        data={"half_stars": "6", "texto": "ok"},
+    )
     entry = entry_of(db, ana)
     assert entry.half_stars == 6 and entry.read_at.date() == datetime.now(UTC).date()

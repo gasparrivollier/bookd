@@ -47,6 +47,13 @@ def test_book_page_shows_average_with_number_of_users_in_parentheses(client, db,
     assert "4.5" in html and "(2)" in html
 
 
+def test_book_page_shows_the_exact_average_not_a_rounded_one(client, db, ana):
+    book = save_book(db, HIT)
+    read(db, ana, book, 9)
+    read(db, upsert_google_user(db, "s2", "leo@example.com", "Leo"), book, 8)
+    assert "4.25" in client.get("/libro/OL1W").text  # 4.25 stars, not 4.3
+
+
 def test_book_page_without_ratings_has_no_average(client, db, ana):
     save_book(db, HIT)
     assert "general-rating" not in client.get("/libro/OL1W").text
@@ -122,10 +129,30 @@ def test_tile_shows_general_rating_with_users_when_sorting_by_it(client, db, ana
     assert "4.5 (2)" not in client.get("/perfil", params={"estado": "read"}).text
 
 
-def test_avg_stars_rounds_half_up_to_one_decimal():
-    from bookd.templating import avg_stars
+@pytest.mark.parametrize(
+    ("value", "shown"),
+    [
+        (None, "—"),
+        (4.0, "4.0"),
+        (4.5, "4.5"),
+        (4.25, "4.25"),
+        (13 / 3, "4.33"),
+        (3.666, "3.67"),
+        (4.001, "4.0"),
+        (3.0049, "3.0"),
+        (0.5, "0.5"),
+    ],
+)
+def test_average_is_shown_exactly_with_one_or_two_decimals(value, shown):
+    from bookd.templating import format_average
 
-    assert [avg_stars(v) for v in (4.25, 4.0, 3.74, None)] == ["4.3", "4.0", "3.7", ""]
+    assert format_average(value) == shown
+
+
+def test_avg_stars_filter_is_the_exact_formatter():
+    from bookd.templating import avg_stars, format_average
+
+    assert avg_stars is format_average or avg_stars(4.25) == format_average(4.25) == "4.25"
 
 
 def heart(db, user, book):

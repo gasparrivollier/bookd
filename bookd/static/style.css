@@ -316,3 +316,22 @@ a.button.primary { display: inline-block; text-decoration: none; text-align: cen
 .searching .search ~ * { opacity: .45; transition: opacity .2s; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .search .spinner { animation-duration: 2s; } }
+
+/* Clubs */
+.club-head { position: relative; padding-right: 48px; }
+.club-head .back-link { text-decoration: none; display: inline-block; margin-bottom: 4px; }
+.club-card { display: flex; flex-direction: column; gap: 4px; text-decoration: none; color: var(--ink); }
+.club-meta { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: .9rem; }
+.tag { display: inline-block; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); font-size: .78rem; color: var(--muted); text-decoration: none; background: var(--card); }
+.tag.ok { color: var(--accent); border-color: var(--accent); }
+.tag.warn { color: #9a6b00; border-color: var(--star); background: color-mix(in srgb, var(--star) 14%, var(--card)); }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.stat-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stat-grid .card { display: flex; flex-direction: column; margin: 0; }
+.stat-grid b { font-size: 1.6rem; }
+.score-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; }
+.sheet .card { margin: 12px 0; }
+button.danger { color: #c0392b; }
+.club-tabs { gap: 0; }
+.club-tabs a { flex: 1; text-align: center; padding: 10px 4px; font-size: .92rem; }
+.date-select.two { grid-template-columns: 2fr 1fr; }
