@@ -629,9 +629,13 @@ test('a sheet error keeps what was typed, and a shelf error stays in its place',
   await page.getByRole('link', { name: 'Cerrar' }).click();
   await page.getByRole('link', { name: 'Historial' }).click();
   await page.getByRole('link', { name: '+ Agregar un libro ya leído' }).click();
+  await expect(page.getByPlaceholder('Buscá el libro')).toBeVisible();
+  await ready(page);
   await page.getByPlaceholder('Buscá el libro').fill('rayuela');
   await page.keyboard.press('Enter');
   await page.getByRole('link', { name: /Rayuela/ }).click();
+  await expect(page.getByRole('button', { name: 'Agregar al historial' })).toBeVisible();
+  await ready(page);
   await page.getByLabel(/Puntaje de/).selectOption('7');
   await page.route('**/historial', async (route) => {
     const headers = { ...route.request().headers() };
