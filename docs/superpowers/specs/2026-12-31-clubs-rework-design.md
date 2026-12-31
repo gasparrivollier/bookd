@@ -17,6 +17,7 @@ Chat o comentarios, fechas límite, votaciones, notificaciones, que el club apar
 
 ## Reglas acordadas con el usuario
 1. **Designar:** cualquier admin designa el libro actual y elige quién lo **propone** (cualquier miembro). Se guardan los dos datos: quién designó y quién propuso.
+   - **Deshacer:** si se designó mal, un admin puede volver al libro anterior. Se borra el actual con sus reseñas del club (las personales quedan) y se reabre la ventana del anterior. Designar el anterior hace lo mismo.
 2. **La ventana de lectura** de un libro empieza al designarlo y **se cierra solo cuando un admin designa el siguiente**. No hay botón de cerrar ni fecha límite.
 3. **La reseña del club es propia del club** (no es la personal con una marca). Solo cuenta lo escrito **dentro de la ventana** del libro.
 4. **Guardar en el club** también guarda la reseña personal. **Guardar la reseña personal de ese libro desde la página del libro** mientras la ventana está abierta también cuenta como la del club (en cada club que lo tenga abierto y del que seas miembro).
